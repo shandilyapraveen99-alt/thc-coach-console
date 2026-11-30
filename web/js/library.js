@@ -42,7 +42,7 @@
 
   var NUT = [['kcal', 'Energy', 'kcal'], ['protein_g', 'Protein', 'g'], ['carb_g', 'Carbohydrate', 'g'], ['fat_g', 'Fat', 'g'], ['fibre_g', 'Fibre', 'g'], ['calcium_mg', 'Calcium', 'mg'], ['iron_mg', 'Iron', 'mg'], ['magnesium_mg', 'Magnesium', 'mg'], ['zinc_mg', 'Zinc', 'mg'], ['potassium_mg', 'Potassium', 'mg'], ['folate_ug', 'Folate', 'µg'], ['vit_b12_ug', 'Vitamin B12', 'µg'], ['vit_e_mg', 'Vitamin E', 'mg'], ['sodium_mg', 'Sodium', 'mg']];
   var INQ_N = [['protein_g', 'Protein'], ['calcium_mg', 'Calcium'], ['magnesium_mg', 'Magnesium'], ['iron_mg', 'Iron'], ['zinc_mg', 'Zinc'], ['folate_ug', 'Folate'], ['vit_b12_ug', 'B12']];
-  function inqBar(v) { var p = v == null ? 0 : Math.min(100, v * 100); var c = v == null ? 'var(--track)' : v >= 1 ? 'var(--pri)' : v >= 0.5 ? 'var(--gold)' : 'var(--red)'; return '<div class="mbar" style="margin:0;height:8px"><b style="width:' + p + '%;background:' + c + '"></b></div>'; }
+  function inqBar(v) { var p = v == null ? 0 : Math.min(100, v * 100); var c = v == null ? '#E9ECEF' : v >= 1 ? 'var(--pri)' : v >= 0.5 ? 'var(--gold)' : 'var(--red)'; return '<div class="mbar" style="margin:0;height:8px"><b style="width:' + p + '%;background:' + c + '"></b></div>'; }
 
   A.views.recipe = async function (id) {
     var r = await Promise.all([
@@ -74,7 +74,7 @@
       '<div class="stack"><div class="card"><div class="card-h"><h2>Per serving</h2></div>' + macro(ps) + '<div class="legend" style="margin:8px 0 12px"><span><i style="background:var(--pri)"></i>Protein</span><span><i style="background:var(--gold)"></i>Carbs</span><span><i style="background:var(--blue)"></i>Fat</span></div>' +
       '<table><tbody>' + NUT.map(function (k) { var v = ps[k[0]]; return '<tr><td class="sm">' + k[1] + '</td><td class="r"><b>' + (v == null ? '—' : ['iron_mg', 'zinc_mg', 'vit_b12_ug', 'vit_e_mg'].indexOf(k[0]) >= 0 ? v : U.n1(v)) + '</b> <span class="xs dim">' + k[2] + '</span></td></tr>'; }).join('') + '</tbody></table></div>' +
       '<div class="card"><div class="card-h"><h2>Nutrient density</h2><span class="sp"></span>' + A.src('INQ_1979') + A.src('ICMR_NIN_2020') + '</div>' +
-      '<div class="grid g2" style="margin-bottom:14px"><div class="kpi" style="padding:12px">' + U.ring(rec.nutrition_score, '#E58AAE', U.n0(rec.nutrition_score)) + '<div class="k">Women</div></div><div class="kpi" style="padding:12px">' + U.ring(rec.nutrition_score_male, 'var(--blue)', U.n0(rec.nutrition_score_male)) + '<div class="k">Men</div></div></div>' +
+      '<div class="grid g2" style="margin-bottom:14px"><div class="kpi" style="padding:12px">' + U.ring(rec.nutrition_score, '#B5476B', U.n0(rec.nutrition_score)) + '<div class="k">Women</div></div><div class="kpi" style="padding:12px">' + U.ring(rec.nutrition_score_male, '#3F51B5', U.n0(rec.nutrition_score_male)) + '<div class="k">Men</div></div></div>' +
       (d.female ? '<div class="stack" style="gap:9px">' + INQ_N.map(function (n) { var v = d.female.inq[n[0]]; return '<div><div class="row sm"><span>' + n[1] + '</span><span class="sp"></span><b>' + (v == null ? '—' : v) + '</b></div>' + inqBar(v) + '</div>'; }).join('') + '</div>' : '<div class="empty sm">Add ingredients</div>') + '</div></div></div>';
 
     if (draft) {
