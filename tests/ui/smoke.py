@@ -11,6 +11,15 @@ if AS_ADMIN:
     SNAP['audit_log'] = [{'id': 1, 'at': '2026-11-29T20:00:00Z', 'actor': UID, 'table_name': 'targets', 'action': 'insert', 'changed_columns': ['kcal']}]
     SNAP['data_requests'] = []
 SNAP['recipe_qa'] = ['Cumin seeds: Stored energy 304.5 kcal vs 356.6 kcal from macronutrients — verify against source']
+import datetime as _d
+_today = _d.date.today()
+SNAP['coach_roster'] = [dict(r, phone='9876543210', whatsapp='9876543210', goal_weight=62, last_log_on=str(_today), adherence_7d=78, streak=5,
+    kcal_target=1450, kcal_avg_7d=1510, plan_status=r.get('plan_status_this_week')) for r in SNAP['dashboard']]
+SNAP['client_daily'] = [{'day': str(_today - _d.timedelta(days=13 - i)), 'kcal': 1300 + (i * 37) % 400, 'protein': 60, 'meals': 4, 'on_plan': 3, 'off_plan': 1, 'skipped': 0,
+    'move_min': (i * 13) % 50, 'burn': 150, 'steps': 6000 + i * 200, 'water': 2.2, 'sleep': 7, 'energy': 3 + i % 3, 'mood': 4, 'hunger': 3} for i in range(14)]
+SNAP['plan_templates'] = [{'id': 't1', 'name': 'Veg 1450', 'description': 'Standard week', 'kcal_per_day': 1450, 'created_by': UID, 'created_at': '2026-11-20T00:00:00Z',
+    'meals': [{'day_index': 0, 'slot': 'breakfast', 'recipe_id': SNAP['recipes'][0]['id'], 'servings': 1}]}]
+SNAP['enrolments'][0]['goal_weight_kg'] = 62
 
 def jwt(payload):
     b = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip('=')
@@ -70,9 +79,9 @@ if AS_ADMIN and not any(p['id'] == UID for p in SNAP['profiles']):
     SNAP['profiles'].append({'id': UID, 'role': 'admin', 'full_name': 'Test Admin', 'email': 'a@example.invalid', 'active': True})
 
 cid = SNAP['clients'][0]['id']; rid = [r for r in SNAP['recipes'] if r['name'] == 'Dal tadka'][0]['id']
-pages = ['#/today', '#/clients'] + ['#/clients/%s/%s' % (cid, t) for t in ['overview', 'safety', 'intake', 'targets', 'plans', 'logs', 'measure', 'reviews']] + \
-        ['#/recipes', '#/recipes/' + rid, '#/activities', '#/sources', '#/new-client']
-if AS_ADMIN: pages += ['#/admin/users', '#/admin/foods', '#/admin/requests', '#/admin/audit']
+pages = ['#/today', '#/clients'] + ['#/clients/%s/%s' % (cid, t) for t in ['overview', 'nutrition', 'activity', 'checkins', 'progress', 'notes', 'profile']] + \
+        ['#/recipes', '#/recipes/' + rid, '#/templates', '#/activities', '#/sources', '#/new-client']
+if AS_ADMIN: pages += ['#/admin/team', '#/admin/foods', '#/admin/requests', '#/admin/retention', '#/admin/audit']
 
 errors = []
 with sync_playwright() as pw:
@@ -92,14 +101,21 @@ with sync_playwright() as pw:
         name = re.sub(r'[^a-z]+', '_', h.split('/')[-1] if len(h.split('/')) > 3 else h)[:30]
         pg.screenshot(path=os.path.join(out, ('admin_' if AS_ADMIN else '') + name.strip('_') + '.png'), full_page=True)
         print('ok', h, '|', txt[:70].replace('\n', ' '))
-    # interactive bits: targets calculator, movement modal, recipe picker
-    pg.evaluate('h => location.hash = h', '#/clients/%s/targets' % cid); pg.wait_for_timeout(600)
-    pg.select_option('#tfDef', '750'); print('targets 750 ->', pg.input_value('#tfK'), 'kcal,', pg.input_value('#tfP'), 'g')
-    pg.fill('#tfK', '1100'); print('check:', pg.inner_text('#tfChk')[:120].replace('\n', ' | '))
-    pg.evaluate('h => location.hash = h', '#/clients/%s/logs' % cid); pg.wait_for_timeout(600)
-    pg.click('#addMove'); pg.wait_for_timeout(300); pg.select_option('#mvC', 'walk'); pg.fill('#mvM', '30'); pg.wait_for_timeout(200)
-    print('movement:', pg.inner_text('#mvEst')[:140]); pg.screenshot(path=os.path.join(out, 'movement_modal.png'))
+    # interactive bits
+    pg.evaluate('h => location.hash = h', '#/clients/%s/nutrition' % cid); pg.wait_for_timeout(800)
+    pg.screenshot(path=os.path.join(out, 'nutrition_full.png'), full_page=True)
+    pg.click('#tSet'); pg.wait_for_timeout(300); pg.click('[data-d="750"]'); print('targets 750 ->', pg.input_value('#tfK'), 'kcal,', pg.input_value('#tfP'), 'g')
+    pg.fill('#tfK', '1100'); pg.dispatch_event('#tfK', 'input'); print('check:', pg.inner_text('#tfChk')[:120].replace('\n', ' | '))
+    pg.screenshot(path=os.path.join(out, 'targets_drawer.png')); pg.keyboard.press('Escape')
+    pg.evaluate('h => location.hash = h', '#/clients/%s/activity' % cid); pg.wait_for_timeout(700)
+    pg.click('#aLog'); pg.wait_for_timeout(300); pg.fill('#mvM', '30'); pg.wait_for_timeout(200)
+    print('movement:', pg.inner_text('#mvEst'), pg.inner_text('#mvEstK')); pg.screenshot(path=os.path.join(out, 'movement_drawer.png'))
     pg.keyboard.press('Escape')
+    pg.evaluate('h => location.hash = h', '#/new-client'); pg.wait_for_timeout(400)
+    pg.fill('#ncEv', 'FORM-001'); pg.check('#ncOk'); pg.click('#ncNext'); pg.wait_for_timeout(200)
+    print('wizard step 2 visible:', pg.is_visible('#ncName')); pg.screenshot(path=os.path.join(out, 'wizard.png'))
+    pg.set_viewport_size({'width': 390, 'height': 844}); pg.evaluate('h => location.hash = h', '#/today'); pg.wait_for_timeout(700)
+    pg.screenshot(path=os.path.join(out, 'mobile_today.png'), full_page=True)
     b.close()
 srv.shutdown()
 print('\nERRORS:' if errors else '\nNO JS ERRORS', *errors, sep='\n')

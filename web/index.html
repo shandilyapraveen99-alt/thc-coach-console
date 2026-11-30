@@ -4,47 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://oisndkagygaojtttilfb.supabase.co wss://oisndkagygaojtttilfb.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Coach Console</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://oisndkagygaojtttilfb.supabase.co wss://oisndkagygaojtttilfb.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0E6B5C">
+<title>Coach · The Health Company</title>
+<link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="env" class="env"></div>
-
-<section id="login" class="login hidden" aria-labelledby="loginTitle">
-  <form id="loginForm" class="login-card" autocomplete="on">
-    <div class="brand"><span class="dot"></span>Coach Console</div>
-    <h1 id="loginTitle">Sign in</h1>
-    <label>Email<input id="lEmail" type="email" required autocomplete="username"></label>
-    <label>Password<input id="lPass" type="password" required autocomplete="current-password" minlength="8"></label>
-    <button class="btn primary" type="submit">Sign in</button>
-    <p id="loginMsg" class="msg" role="status"></p>
-    <p class="fine">For authorised coaches and administrators only. Access is logged.</p>
-  </form>
+<section id="login" class="login hidden">
+  <div class="login-art">
+    <div class="brand" style="padding:0"><span class="mk" id="lgMark"></span>The Health Company</div>
+    <h1>Every client, every meal, every milestone.</h1>
+    <svg class="art" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5"><circle cx="100" cy="100" r="96"/><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="52"/><circle cx="100" cy="100" r="30"/></g><g fill="#E29A2E"><circle cx="100" cy="4" r="6"/><circle cx="174" cy="100" r="5"/><circle cx="48" cy="100" r="4"/></g></svg>
+  </div>
+  <div class="login-form">
+    <form id="loginForm" autocomplete="on">
+      <h1>Sign in</h1>
+      <label class="f">Email<input id="lEmail" type="email" required autocomplete="username"></label>
+      <label class="f">Password<input id="lPass" type="password" required autocomplete="current-password" minlength="8"></label>
+      <button class="btn pri" type="submit">Sign in</button>
+      <p id="loginMsg" class="sm" style="color:var(--red);min-height:18px" role="status"></p>
+      <p class="login-foot">General wellness coaching. Not medical advice, diagnosis or treatment.</p>
+    </form>
+  </div>
 </section>
 
 <div id="shell" class="shell hidden">
-  <nav class="side" aria-label="Main">
-    <div class="brand"><span class="dot"></span>Coach Console</div>
-    <a href="#/today" data-nav="today">Today</a>
-    <a href="#/clients" data-nav="clients">Clients</a>
-    <a href="#/new-client" data-nav="new-client">Add client</a>
-    <a href="#/recipes" data-nav="recipes">Recipes</a>
-    <a href="#/activities" data-nav="activities">Activities</a>
-    <a href="#/sources" data-nav="sources">Sources</a>
-    <a href="#/admin" data-nav="admin" id="navAdmin" class="hidden">Admin</a>
-    <div class="me"><span id="meName"></span><small id="meRole"></small><button id="logout" class="link">Sign out</button></div>
-  </nav>
-  <main id="main" tabindex="-1"></main>
+  <aside class="rail">
+    <div class="brand"><span class="mk" id="brMark"></span>The Health Company</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="me"><span class="av" id="meAv"></span><div class="who"><b id="meName"></b><span class="xs dim" id="meRole"></span></div><button class="btn ghost sm ic" id="logout" title="Sign out" aria-label="Sign out"></button></div>
+  </aside>
+  <div style="position:relative">
+    <header class="topbar">
+      <label class="search"><span id="srIc"></span><input id="sq" placeholder="Search clients, recipes" autocomplete="off" aria-label="Search"></label>
+      <div id="sres" class="sres hidden"></div>
+      <span class="sp"></span>
+      <a class="btn pri" href="#/new-client" id="tbAdd"></a>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
 </div>
 
-<footer class="disclaimer">General wellness coaching tool. Not medical advice, diagnosis or treatment. Energy and nutrient figures are estimates from cited references. Clients with medical conditions need clearance from a registered medical practitioner.</footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-card"><div id="modalBody"></div></div></div>
+<div id="layer"></div>
 
 <script src="vendor/supabase-2.119.2.js"></script>
 <script src="js/config.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/app.js"></script>
+<script src="js/client.js"></script>
+<script src="js/library.js"></script>
+<script src="js/admin.js"></script>
 </body>
 </html>
