@@ -277,7 +277,7 @@
       $('prQ').addEventListener('input', draw); draw();
     });
   }
-  function scoreBadge(s) { var v = s == null ? null : Math.round(s); var tone = v == null ? '' : v >= 70 ? 'tone-pri' : v >= 45 ? 'tone-gold' : 'tone-red'; return '<span class="score ' + tone + '" style="width:38px;height:38px;font-size:13px' + (v == null ? ';background:#EEF0F2' : '') + '">' + (v == null ? '—' : v) + '</span>'; }
+  function scoreBadge(s) { var v = s == null ? null : Math.round(s); var tone = v == null ? '' : v >= 70 ? 'tone-pri' : v >= 45 ? 'tone-gold' : 'tone-red'; return '<span class="score ' + tone + '" style="width:38px;height:38px;font-size:13px' + (v == null ? ';background:var(--surface2);color:var(--ink3)' : '') + '">' + (v == null ? '—' : v) + '</span>'; }
   A.scoreBadge = scoreBadge;
   async function mealEdit(m, draft, done) {
     var list = await q(sb.from('recipes').select('id, name, meal_slots, per_serving, diet_tags').eq('status', 'approved').order('name')) || [];
@@ -332,7 +332,7 @@
           return '<tr><td class="sm">' + U.dt(l.performed_on) + '</td><td><b>' + esc(l.activities ? l.activities.display_name : (l.custom_activity || 'Steps')) + '</b>' + (l.met_used ? '<div class="xs dim">' + l.met_used + ' MET</div>' : '') + '</td><td class="r">' + (l.minutes || '—') + '</td><td class="r">' + (l.steps ? U.n0(l.steps) : '—') + '</td>' +
             '<td class="r">' + (l.kcal_user != null ? '<b>' + U.n0(l.kcal_user) + '</b> <span class="xs dim">client</span>' : l.kcal_gross_est != null ? U.n0(l.kcal_gross_est) : '—') + '</td><td class="sm dim">' + by(l) + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty sm">No activity logged</div>', '<span class="xs dim">' + A.src('COMPENDIUM_2024') + '</span><button class="btn sm" id="aLog">' + I('plus', 's') + 'Log activity</button>');
-    U.bars($('chM'), daily.map(function (x) { return { l: U.dshort(x.day), v: x.move_min || 0, c: '#3F51B5' }; }), { unit: ' min', h: 200 });
+    U.bars($('chM'), daily.map(function (x) { return { l: U.dshort(x.day), v: x.move_min || 0, c: 'var(--blue)' }; }), { unit: ' min', h: 200 });
     $('aLog').onclick = moveDrawer;
   }
   function moveDrawer() {
@@ -369,7 +369,7 @@
     var r = await Promise.all([q(sb.rpc('client_daily', { cid: ctx.id, days: 14 })), q(sb.from('daily_checkins').select('*').eq('client_id', ctx.id).order('day', { ascending: false }).limit(60)), curTarget()]);
     var daily = r[0] || [], list = r[1] || [], t = r[2] || {};
     function tone(k, v) {
-      if (v == null) return 'background:#F1F3F5;color:var(--ink3)';
+      if (v == null) return 'background:var(--hover);color:var(--ink3)';
       var g = k === 'water' ? v >= (t.water_l || 2.5) * 0.9 : k === 'sleep' ? v >= 7 : k === 'hunger' ? v <= 3 : v >= 4;
       var b = k === 'water' ? v < (t.water_l || 2.5) * 0.6 : k === 'sleep' ? v < 6 : k === 'hunger' ? v >= 5 : v <= 2;
       return g ? 'background:var(--pri-50);color:var(--pri-d)' : b ? 'background:var(--red-50);color:var(--red)' : 'background:var(--gold-50);color:var(--gold-d)';
@@ -410,7 +410,7 @@
     }).filter(Boolean);
     $('tab').innerHTML = '<div class="grid g-main"><div>' + card('Weight', '<div id="chW2"></div>', '<button class="btn sm pri" id="msAdd">' + I('plus', 's') + 'Add measurement</button>') + '</div><div class="stack">' +
       '<div class="grid g2">' + A.kpi('scale', 'pri', U.n1(latestW()), 'kg now') + A.kpi('target', 'gold', ctx.en && ctx.en.goal_weight_kg ? U.n1(ctx.en.goal_weight_kg) : '—', 'Goal kg') + '</div>' +
-      (bmi ? '<div class="kpi">' + U.ring(Math.min(100, bmi.value / 35 * 100), bmi.category === 'Normal' ? '#0E6B5C' : '#E29A2E', bmi.value) + '<div><div class="v" style="font-size:18px">' + esc(bmi.category) + '</div><div class="k">BMI ' + A.src('MISRA_2009') + '</div></div></div>' : '') +
+      (bmi ? '<div class="kpi">' + U.ring(Math.min(100, bmi.value / 35 * 100), bmi.category === 'Normal' ? 'var(--pri)' : 'var(--gold)', bmi.value) + '<div><div class="v" style="font-size:18px">' + esc(bmi.category) + '</div><div class="k">BMI ' + A.src('MISRA_2009') + '</div></div></div>' : '') +
       card('Body measurements', change.length ? '<div class="grid g2">' + change.join('') + '</div>' : '<div class="empty sm">None recorded</div>') + '</div></div>' +
       card('All entries', m.length ? '<div class="tw"><table><thead><tr><th>Date</th><th class="r">Weight kg</th>' + SITES.map(function (s) { return '<th class="r">' + s[1] + ' in</th>'; }).join('') + '<th>Note</th></tr></thead><tbody>' +
         m.slice().reverse().map(function (x) { return '<tr><td class="sm">' + U.dt(x.measured_on) + '</td><td class="r"><b>' + U.n1(x.weight_kg) + '</b></td>' + SITES.map(function (s) { return '<td class="r">' + U.n1(inch(x[s[0]])) + '</td>'; }).join('') + '<td class="sm">' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty sm">No entries</div>');

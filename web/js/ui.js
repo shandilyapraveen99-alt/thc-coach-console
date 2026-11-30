@@ -71,7 +71,7 @@
   function istToday() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); }
   function addDays(iso, k) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); }
   function monday(iso) { var d = new Date(iso + 'T00:00:00Z'); return addDays(iso, -((d.getUTCDay() + 6) % 7)); }
-  var AVC = ['#0E6B5C', '#3F51B5', '#B5476B', '#9A6413', '#2F7FA3', '#6A4FB0', '#4C7A34'];
+  var AVC = ['#1E7F6E', '#4A5BC4', '#A8466B', '#9A6A1F', '#2A7398', '#6E55B5', '#4F7C38'];
   function av(name, cls) {
     var s = String(name || '?'), h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     var ini = s.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
@@ -108,14 +108,14 @@
     o = o || {}; var w = W(el), h = o.h || 220, pl = 36, pb = 22, pt = 10, iw = w - pl - 8, ih = h - pb - pt;
     var max = Math.max.apply(0, data.map(function (d) { return Math.max(d.v || 0, d.t || 0); }).concat([o.min || 1])) * 1.1;
     var bw = iw / data.length, s = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" style="height:' + h + 'px" role="img">';
-    for (var g = 0; g <= 4; g++) { var y = pt + ih - ih * g / 4; s += '<line x1="' + pl + '" x2="' + (w - 8) + '" y1="' + y + '" y2="' + y + '" stroke="#EEF0F2"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + n0(max * g / 4) + '</text>'; }
+    for (var g = 0; g <= 4; g++) { var y = pt + ih - ih * g / 4; s += '<line x1="' + pl + '" x2="' + (w - 8) + '" y1="' + y + '" y2="' + y + '" style="stroke:var(--grid)"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + n0(max * g / 4) + '</text>'; }
     data.forEach(function (d, i) {
-      var x = pl + i * bw + bw * .18, bh = d.v ? ih * d.v / max : 0, col = d.c || (d.t && d.v > d.t * 1.05 ? '#E29A2E' : '#0E6B5C');
-      if (d.v) s += '<rect x="' + x.toFixed(1) + '" y="' + (pt + ih - bh).toFixed(1) + '" width="' + (bw * .64).toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" fill="' + col + '"><title>' + esc(d.l) + ': ' + n0(d.v) + (o.unit || '') + '</title></rect>';
+      var x = pl + i * bw + bw * .18, bh = d.v ? ih * d.v / max : 0, col = d.c || (d.t && d.v > d.t * 1.05 ? 'var(--gold)' : 'var(--pri)');
+      if (d.v) s += '<rect x="' + x.toFixed(1) + '" y="' + (pt + ih - bh).toFixed(1) + '" width="' + (bw * .64).toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="4" style="fill:' + col + '"><title>' + esc(d.l) + ': ' + n0(d.v) + (o.unit || '') + '</title></rect>';
       if (i % Math.ceil(data.length / 10) === 0) s += '<text x="' + (x + bw * .32).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle">' + esc(d.l) + '</text>';
     });
     var t = data.find(function (d) { return d.t; });
-    if (t) { var ty = pt + ih - ih * t.t / max; s += '<line x1="' + pl + '" x2="' + (w - 8) + '" y1="' + ty + '" y2="' + ty + '" stroke="#18212B" stroke-dasharray="4 4" stroke-width="1.2"/>'; }
+    if (t) { var ty = pt + ih - ih * t.t / max; s += '<line x1="' + pl + '" x2="' + (w - 8) + '" y1="' + ty + '" y2="' + ty + '" style="stroke:var(--ink2)" stroke-dasharray="4 4" stroke-width="1.2"/>'; }
     el.innerHTML = s + '</svg>';
   }
   function line(el, pts, o) { // pts: [{x: iso, y}], o.goal
@@ -126,18 +126,18 @@
     var xs = P2.map(function (p) { return d8(p.x).getTime(); }), x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs.concat([o.xEnd ? d8(o.xEnd).getTime() : x0]));
     function X(v) { return pl + (x1 === x0 ? iw / 2 : iw * (v - x0) / (x1 - x0)); } function Y(v) { return pt + ih - ih * (v - y0) / (y1 - y0); }
     var s = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" style="height:' + h + 'px" role="img">';
-    for (var g = 0; g <= 4; g++) { var vv = y0 + (y1 - y0) * g / 4, y = Y(vv); s += '<line x1="' + pl + '" x2="' + (w - 12) + '" y1="' + y + '" y2="' + y + '" stroke="#EEF0F2"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + n1(vv) + '</text>'; }
-    if (o.goal) { var gy = Y(o.goal); s += '<line x1="' + pl + '" x2="' + (w - 12) + '" y1="' + gy + '" y2="' + gy + '" stroke="#E29A2E" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (w - 14) + '" y="' + (gy - 6) + '" text-anchor="end" style="fill:#9A6413;font-weight:700">Goal ' + n1(o.goal) + '</text>'; }
+    for (var g = 0; g <= 4; g++) { var vv = y0 + (y1 - y0) * g / 4, y = Y(vv); s += '<line x1="' + pl + '" x2="' + (w - 12) + '" y1="' + y + '" y2="' + y + '" style="stroke:var(--grid)"/><text x="' + (pl - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + n1(vv) + '</text>'; }
+    if (o.goal) { var gy = Y(o.goal); s += '<line x1="' + pl + '" x2="' + (w - 12) + '" y1="' + gy + '" y2="' + gy + '" style="stroke:var(--gold)" stroke-dasharray="5 4" stroke-width="1.5"/><text x="' + (w - 14) + '" y="' + (gy - 6) + '" text-anchor="end" style="fill:var(--gold-d);font-weight:700">Goal ' + n1(o.goal) + '</text>'; }
     var d = P2.map(function (p, i) { return (i ? 'L' : 'M') + X(xs[i]).toFixed(1) + ' ' + Y(+p.y).toFixed(1); }).join(' ');
-    s += '<path d="' + d + ' L' + X(xs[xs.length - 1]).toFixed(1) + ' ' + (pt + ih) + ' L' + X(xs[0]).toFixed(1) + ' ' + (pt + ih) + 'Z" fill="rgba(14,107,92,.08)"/>';
-    s += '<path d="' + d + '" fill="none" stroke="#0E6B5C" stroke-width="2.4" stroke-linejoin="round"/>';
-    P2.forEach(function (p, i) { s += '<circle cx="' + X(xs[i]).toFixed(1) + '" cy="' + Y(+p.y).toFixed(1) + '" r="4" fill="#fff" stroke="#0E6B5C" stroke-width="2"><title>' + dshort(p.x) + ': ' + n1(p.y) + (o.unit || '') + '</title></circle>'; });
+    s += '<path d="' + d + ' L' + X(xs[xs.length - 1]).toFixed(1) + ' ' + (pt + ih) + ' L' + X(xs[0]).toFixed(1) + ' ' + (pt + ih) + 'Z" style="fill:var(--pri-50)"/>';
+    s += '<path d="' + d + '" fill="none" style="stroke:var(--pri)" stroke-width="2.4" stroke-linejoin="round"/>';
+    P2.forEach(function (p, i) { s += '<circle cx="' + X(xs[i]).toFixed(1) + '" cy="' + Y(+p.y).toFixed(1) + '" r="4" style="fill:var(--surface);stroke:var(--pri)" stroke-width="2"><title>' + dshort(p.x) + ': ' + n1(p.y) + (o.unit || '') + '</title></circle>'; });
     [0, P2.length - 1].filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (i) { s += '<text x="' + X(xs[i]).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="' + (i ? 'end' : 'start') + '">' + dshort(P2[i].x) + '</text>'; });
     el.innerHTML = s + '</svg>';
   }
   function ring(pct, col, label) {
     var p = Math.max(0, Math.min(100, pct || 0)), c = 2 * Math.PI * 26;
-    return '<div class="ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#E9ECEF" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" stroke="' + (col || '#0E6B5C') + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (c * p / 100).toFixed(1) + ' ' + c.toFixed(1) + '"/></svg><span>' + (label != null ? label : Math.round(p) + '%') + '</span></div>';
+    return '<div class="ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" style="stroke:var(--track)" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" style="stroke:' + (col || 'var(--pri)') + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (c * p / 100).toFixed(1) + ' ' + c.toFixed(1) + '"/></svg><span>' + (label != null ? label : Math.round(p) + '%') + '</span></div>';
   }
   function journey(start, cur, goal) {
     if (start == null || cur == null) return '<span class="dim">—</span>';
