@@ -1,0 +1,10 @@
+{
+  "name": "Get Lehenga Ready",
+  "short_name": "Lehenga Ready",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F5F7",
+  "theme_color": "#0E6B5C",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

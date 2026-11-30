@@ -132,7 +132,7 @@
     s += '<path d="' + d + ' L' + X(xs[xs.length - 1]).toFixed(1) + ' ' + (pt + ih) + ' L' + X(xs[0]).toFixed(1) + ' ' + (pt + ih) + 'Z" fill="rgba(14,107,92,.08)"/>';
     s += '<path d="' + d + '" fill="none" stroke="#0E6B5C" stroke-width="2.4" stroke-linejoin="round"/>';
     P2.forEach(function (p, i) { s += '<circle cx="' + X(xs[i]).toFixed(1) + '" cy="' + Y(+p.y).toFixed(1) + '" r="4" fill="#fff" stroke="#0E6B5C" stroke-width="2"><title>' + dshort(p.x) + ': ' + n1(p.y) + (o.unit || '') + '</title></circle>'; });
-    [0, P2.length - 1].filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (i) { s += '<text x="' + X(xs[i]).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="' + (i ? 'end' : 'start') + '">' + dshort(P2[i].x) + '</text>'; });
+    [0, P2.length - 1].filter(function (v, i, a) { return a.indexOf(v) === i && (i === 0 || X(xs[v]) - X(xs[0]) > 70); }).forEach(function (i) { s += '<text x="' + X(xs[i]).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="' + (i ? 'end' : 'start') + '">' + dshort(P2[i].x) + '</text>'; });
     el.innerHTML = s + '</svg>';
   }
   function ring(pct, col, label) {

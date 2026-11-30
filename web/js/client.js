@@ -449,9 +449,10 @@
 
   /* ---------- Profile ---------- */
   var YN = { true: 'Yes', false: 'No' };
+  function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
   async function tProfile() {
-    var r = await Promise.all([one(sb.from('safety_screens').select('*').eq('client_id', ctx.id).maybeSingle()), q(sb.from('consents').select('*, consent_notices(version)').eq('client_id', ctx.id).order('granted_at', { ascending: false })), one(sb.from('client_health_disclosures').select('*').eq('client_id', ctx.id).maybeSingle())]);
-    var s = r[0], cons = r[1] || [], hd = r[2], cl = ctx.cl, en = ctx.en || {}, i = ctx.intake || {};
+    var r = await Promise.all([one(sb.from('safety_screens').select('*').eq('client_id', ctx.id).maybeSingle()), q(sb.from('consents').select('*, consent_notices(version)').eq('client_id', ctx.id).order('granted_at', { ascending: false })), one(sb.from('client_health_disclosures').select('*').eq('client_id', ctx.id).maybeSingle()), q(sb.rpc('client_app_access', { cid: ctx.id }))]);
+    var s = r[0], cons = r[1] || [], hd = r[2], acc = (Array.isArray(r[3]) ? r[3] : [])[0] || {}, cl = ctx.cl, en = ctx.en || {}, i = ctx.intake || {};
     var hasHC = cons.some(function (c) { return c.purpose === 'health_disclosure' && !c.withdrawn_at; });
     function kv(rows) { return '<dl class="kv">' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + (x[1] == null || x[1] === '' ? '<span class="dim">—</span>' : esc(x[1])) + '</dd>'; }).join('') + '</dl>'; }
     var safe = !s ? '<div class="alert">' + I('alert', 's') + 'Not completed</div>' : s.clearance === 'required' ? '<div class="alert">' + I('alert', 's') + 'Medical clearance needed</div>' : s.clearance === 'cleared' ? '<div class="alert pri">' + I('check', 's') + 'Cleared ' + U.dt(s.cleared_at) + '</div>' : '<div class="alert pri">' + I('check', 's') + 'No flags</div>';
@@ -462,18 +463,40 @@
       card('Body & lifestyle', kv([['Age', i.age_years], ['Sex at birth', i.sex === 'male' ? 'Male' : i.sex === 'female' ? 'Female' : null], ['Height', i.height_cm && i.height_cm + ' cm'], ['Intake weight', i.weight_kg && i.weight_kg + ' kg'], ['Activity', i.activity_level && E.PAL_LABEL[i.activity_level]], ['Occupation', i.occupation], ['Stress', i.stress_level && i.stress_level.replace('_', ' ')], ['Motivation', i.motivation_score && i.motivation_score + ' / 10'], ['Water', i.water_l && i.water_l + ' L'], ['Sleep', i.sleep_h && i.sleep_h + ' h'], ['Alcohol', i.alcohol], ['Smoking', i.smoking], ['Goal', i.long_term_goal], ['Weight history', i.weight_history]]), '<button class="btn sm" id="edL">' + I('edit', 's') + 'Edit</button>') +
       card('Food & exercise', kv([['Preference', A.DIET_L[i.diet_pref]], ['Meals per day', i.meals_per_day], ['Favourites', i.favourite_foods], ['Dislikes', i.least_favourite_foods], ['Previous diets', i.previous_diets]].concat(Object.keys(i.current_routine || {}).map(function (k) { return [A.SLOT[k] || k, i.current_routine[k]]; })).concat([['Exercises now', YN[i.exercises_now]], ['Days per week', (i.exercise || {}).days_per_week], ['Where', (i.exercise || {}).place], ['When', (i.exercise || {}).time], ['Weight training', (i.exercise || {}).weight_training], ['Supplements', (i.supplements || {}).using]]))) +
       '</div><div class="stack">' +
-      card('Safety screen', safe + (s ? '<div style="margin-top:12px">' + kv([['Adult confirmed', YN[s.confirmed_adult]], ['Pregnant / breastfeeding', s.pregnant_or_breastfeeding.replace(/_/g, ' ')], ['Condition under treatment', YN[s.condition_under_treatment]], ['Prescribed medication', YN[s.takes_prescribed_medication]], ['Injury or pain', YN[s.current_injury_or_pain]], ['Eating disorder history', s.eating_disorder_history.replace(/_/g, ' ')], ['Recent surgery / hospital', YN[s.recent_surgery_or_hospitalisation]]].concat(s.clearance_evidence ? [['Clearance document', s.clearance_evidence]] : [])) + '</div>' : ''),
+      card('App access', acc.linked ? '<div class="row nw"><span class="score tone-pri" style="width:38px;height:38px">' + I('check', 's') + '</span><div><b>' + esc(acc.login_email) + '</b><div class="xs dim">' + (acc.must_change ? 'Temporary password not yet changed' : acc.last_sign_in ? 'Last active ' + U.ago(acc.last_sign_in) : 'Not signed in yet') + '</div></div></div>'
+        : '<div class="row nw"><span class="score" style="width:38px;height:38px;background:var(--hover);color:var(--ink3)">' + I('lock', 's') + '</span><div><b>No login yet</b><div class="xs dim">' + (cl.email ? esc(cl.email) : 'Add an email in Contact') + '</div></div></div>',
+        '<button class="btn sm' + (acc.linked ? '' : ' pri') + '" id="appGo"' + (cl.email || acc.linked ? '' : ' disabled') + '>' + I('send', 's') + (acc.linked ? 'Reset password' : 'Create login') + '</button>') +
+      card('Safety screen', safe + (s ? '<div style="margin-top:12px">' + kv([['Adult confirmed', YN[s.confirmed_adult]], ['Pregnant / breastfeeding', cap(s.pregnant_or_breastfeeding.replace(/_/g, ' '))], ['Condition under treatment', YN[s.condition_under_treatment]], ['Prescribed medication', YN[s.takes_prescribed_medication]], ['Injury or pain', YN[s.current_injury_or_pain]], ['Eating disorder history', cap(s.eating_disorder_history.replace(/_/g, ' '))], ['Recent surgery / hospital', YN[s.recent_surgery_or_hospitalisation]]].concat(s.clearance_evidence ? [['Clearance document', s.clearance_evidence]] : [])) + '</div>' : ''),
         (s && s.clearance === 'required' ? '<button class="btn sm pri" id="clr">Record clearance</button>' : '') + '<button class="btn sm" id="ssEd">' + I('edit', 's') + (s ? 'Update' : 'Complete') + '</button>') +
       card('Consents', '<div class="feed">' + (cons.map(function (c) { return '<div class="it"><span class="ic tone-' + (c.withdrawn_at ? 'red' : 'pri') + '">' + I(c.withdrawn_at ? 'x' : 'check', 's') + '</span><div class="sp"><b>' + esc(PURP[c.purpose] || c.purpose) + '</b> <span class="xs dim">v' + esc(c.consent_notices ? c.consent_notices.version : '') + '</span><div class="sm mut">' + (c.withdrawn_at ? 'Withdrawn ' + U.dt(c.withdrawn_at) : 'Signed ' + U.dt(c.granted_at)) + ' · ' + esc(c.evidence_ref || 'In app') + '</div></div>' + (c.withdrawn_at ? '' : '<button class="btn sm ghost" data-wd="' + c.id + '" data-p="' + c.purpose + '">Withdraw</button>') + '</div>'; }).join('') || '<div class="empty sm">None</div>') + '</div>',
         hasHC ? '' : '<button class="btn sm" id="hcAdd">' + I('plus', 's') + 'Health consent</button>') +
       card('Health information', hasHC ? (hd ? kv([['Periods regular', hd.periods_regular], ['Cycle length', hd.cycle_length_days && hd.cycle_length_days + ' days'], ['Bleeding days', hd.bleeding_days], ['Flow', hd.flow], ['Painful periods', hd.painful_periods], ['Cycle symptoms', hd.cycle_symptoms], ['Diagnosed', (hd.diagnosed || []).join(', ')], ['Other', hd.diagnosed_other], ['Current condition', hd.current_condition], ['Medication', hd.medication], ['Doctor restrictions', hd.doctor_restrictions], ['Current injury', hd.current_injury], ['Injury history', hd.injury_history], ['Recovered', hd.injury_recovered], ['Food allergies', hd.food_allergies], ['Lactose intolerant', hd.lactose_intolerant], ['Gluten intolerant', hd.gluten_intolerant]]) : '<div class="empty sm">Not recorded</div>') : '<div class="empty sm">' + I('lock') + 'Needs health consent</div>',
         hasHC ? '<button class="btn sm" id="hdEd">' + I('edit', 's') + (hd ? 'Edit' : 'Record') + '</button>' : '') + '</div></div>';
+    $('appGo').onclick = function () { appLogin(acc.linked); };
     $('edC').onclick = editContact; $('edP').onclick = editProgramme; $('edL').onclick = editLifestyle;
     $('ssEd').onclick = function () { safetyDrawer(s); };
     if ($('clr')) $('clr').onclick = clearanceDrawer;
     if ($('hcAdd')) $('hcAdd').onclick = healthConsentDrawer;
     if ($('hdEd')) $('hdEd').onclick = function () { healthDrawer(hd); };
     on('[data-wd]', 'click', function (b) { withdrawDrawer(b.dataset.wd, b.dataset.p); });
+  }
+  async function appLogin(reset) {
+    if (!(await U.confirm(reset ? 'Reset app password?' : 'Create app login?', reset ? 'The current password stops working.' : esc(ctx.cl.email), reset ? 'Reset' : 'Create'))) return;
+    var r = await sb.functions.invoke('client-login', { body: { client_id: ctx.id } });
+    var d = r.data || {};
+    if (r.error || d.error) {
+      var msg = d.error; if (!msg && r.error && r.error.context && r.error.context.json) { try { msg = (await r.error.context.json()).error; } catch (e) { /* ignore */ } }
+      U.toast(msg || (r.error && r.error.message) || 'Could not create login', true); return;
+    }
+    var appUrl = location.origin + location.pathname.replace(/[^/]*$/, '') + 'app/';
+    var text = 'Hi ' + ctx.cl.full_name.split(' ')[0] + ', your ' + ((ctx.en && ctx.en.programs && ctx.en.programs.name) || 'programme') + ' app is ready.\n' + appUrl + '\nEmail: ' + d.email + '\nTemporary password: ' + d.temp_password + '\nYou will be asked to set your own password.';
+    var link = A.wa(ctx.cl.whatsapp || ctx.cl.phone, text);
+    U.open(U.dhead(reset ? 'Password reset' : 'Login created') + '<div class="mstats" style="grid-template-columns:1fr"><div style="padding:14px"><span>Temporary password</span><b style="font-size:22px;letter-spacing:.04em;user-select:all">' + esc(d.temp_password) + '</b></div></div>' +
+      '<dl class="kv"><dt>App</dt><dd>' + esc(appUrl) + '</dd><dt>Email</dt><dd>' + esc(d.email) + '</dd></dl>' +
+      '<div class="row"><span class="sp"></span><button class="btn" id="alCopy">' + I('copy', 's') + 'Copy</button>' + (link ? '<a class="btn pri" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + I('chat', 's') + 'Send on WhatsApp</a>' : '') + '</div>', { center: true }, function () {
+      $('alCopy').onclick = function () { navigator.clipboard.writeText(text).then(function () { U.toast('Copied'); }); };
+    });
+    reload('profile');
   }
   function footer(id) { return '<div class="row"><span class="sp"></span><button class="btn" data-close>Cancel</button><button class="btn pri" id="' + id + '">Save</button></div>'; }
   function editContact() {

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://oisndkagygaojtttilfb.supabase.co wss://oisndkagygaojtttilfb.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0E6B5C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Get Lehenga Ready</title>
+<link rel="preload" href="../fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../css/client.css">
+</head>
+<body class="capp">
+<section id="gate" class="gate hidden">
+  <div class="gate-top"><span class="mk" id="gMark"></span><h1 id="gTitle">Get Lehenga Ready</h1><p id="gSub" class="mut"></p></div>
+  <div id="gBody" class="gate-body"></div>
+</section>
+
+<div id="app" class="hidden">
+  <header class="ctop"><div><div class="xs dim" id="cDate"></div><h1 id="cHi"></h1></div><span class="sp"></span><a href="#/me" id="cAv" aria-label="Me"></a></header>
+  <main id="main" class="cmain" tabindex="-1"></main>
+  <nav class="tabbar" id="tabbar"></nav>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="layer"></div>
+
+<script src="../vendor/supabase-2.119.2.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/engine.js"></script>
+<script src="../js/ui.js"></script>
+<script src="../js/clientapp.js"></script>
+</body>
+</html>
