@@ -20,6 +20,10 @@ SNAP['client_daily'] = [{'day': str(_today - _d.timedelta(days=13 - i)), 'kcal':
 SNAP['plan_templates'] = [{'id': 't1', 'name': 'Veg 1450', 'description': 'Standard week', 'kcal_per_day': 1450, 'created_by': UID, 'created_at': '2026-11-20T00:00:00Z',
     'meals': [{'day_index': 0, 'slot': 'breakfast', 'recipe_id': SNAP['recipes'][0]['id'], 'servings': 1}]}]
 SNAP['enrolments'][0]['goal_weight_kg'] = 62
+SNAP['plan_sessions'] = [{'id': 'ps1', 'plan_id': SNAP['plans'][0]['id'], 'day_index': 1, 'activity_code': None, 'title': 'Brisk walk', 'minutes': 40, 'intensity': 'moderate', 'details': None, 'position': 0}]
+SNAP['messages'] = [{'id': 'm1', 'client_id': SNAP['clients'][0]['id'], 'from_staff': False, 'body': 'Is it ok to swap lunch?', 'created_at': '2026-12-11T05:00:00Z', 'read_at': None}]
+SNAP['market_listings'] = [{'id': 'ml1', 'category': 'restaurant_meal', 'title': 'Paneer bowl', 'seller_name': 'Sample kitchen', 'price_inr': 329, 'kcal': 520, 'protein_g': 28, 'is_sample': True, 'active': True}]
+SNAP['community_reports'] = []; SNAP['community_posts'] = []; SNAP['community_events'] = []
 
 def jwt(payload):
     b = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip('=')
@@ -79,9 +83,9 @@ if AS_ADMIN and not any(p['id'] == UID for p in SNAP['profiles']):
     SNAP['profiles'].append({'id': UID, 'role': 'admin', 'full_name': 'Test Admin', 'email': 'a@example.invalid', 'active': True})
 
 cid = SNAP['clients'][0]['id']; rid = [r for r in SNAP['recipes'] if r['name'] == 'Dal tadka'][0]['id']
-pages = ['#/today', '#/clients'] + ['#/clients/%s/%s' % (cid, t) for t in ['overview', 'nutrition', 'activity', 'checkins', 'progress', 'notes', 'profile']] + \
+pages = ['#/today', '#/clients'] + ['#/clients/%s/%s' % (cid, t) for t in ['overview', 'messages', 'nutrition', 'activity', 'checkins', 'progress', 'notes', 'profile']] + \
         ['#/recipes', '#/recipes/' + rid, '#/templates', '#/activities', '#/sources', '#/new-client']
-if AS_ADMIN: pages += ['#/admin/team', '#/admin/foods', '#/admin/requests', '#/admin/retention', '#/admin/audit']
+if AS_ADMIN: pages += ['#/admin/market', '#/admin/moderation', '#/admin/team', '#/admin/foods', '#/admin/requests', '#/admin/retention', '#/admin/audit']
 
 errors = []
 with sync_playwright() as pw:

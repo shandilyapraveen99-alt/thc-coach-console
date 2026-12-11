@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://oisndkagygaojtttilfb.supabase.co wss://oisndkagygaojtttilfb.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://oisndkagygaojtttilfb.supabase.co wss://oisndkagygaojtttilfb.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0E6B5C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
 </section>
 
 <div id="app" class="hidden">
-  <header class="ctop"><div><div class="xs dim" id="cDate"></div><h1 id="cHi"></h1></div><span class="sp"></span><a href="#/me" id="cAv" aria-label="Me"></a></header>
+  <header class="ctop"><div><div class="xs dim" id="cDate"></div><h1 id="cHi"></h1></div><span class="sp"></span><a href="#/messages" id="cMsg" class="hbtn" aria-label="Messages"></a><a href="#/me" id="cAv" aria-label="Me"></a></header>
   <main id="main" class="cmain" tabindex="-1"></main>
   <nav class="tabbar" id="tabbar"></nav>
 </div>
@@ -35,5 +35,7 @@
 <script src="../js/engine.js"></script>
 <script src="../js/ui.js"></script>
 <script src="../js/clientapp.js"></script>
+<script src="../js/client-views.js"></script>
+<script src="../js/client-social.js"></script>
 </body>
 </html>

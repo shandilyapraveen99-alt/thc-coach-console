@@ -13,7 +13,7 @@
   function go(h) { location.hash = h; }
   function src(id) { var s = S.sources[id]; return s ? '<span class="tip" title="' + esc(s.citation) + '">' + I('info', 's') + '</span>' : ''; }
 
-  var SLOTS = [['on_waking', 'On waking'], ['breakfast', 'Breakfast'], ['mid_morning', 'Mid-morning'], ['lunch', 'Lunch'], ['evening_snack', 'Evening snack'], ['dinner', 'Dinner'], ['before_bed', 'Before bed'], ['pre_workout', 'Pre-workout'], ['post_workout', 'Post-workout']];
+  var SLOTS = [['on_waking', 'On waking'], ['breakfast', 'Breakfast'], ['mid_morning', 'Mid-morning'], ['lunch', 'Lunch'], ['evening_snack', 'Evening snack'], ['dinner', 'Dinner'], ['before_bed', 'Before bed'], ['pre_workout', 'Pre-workout'], ['post_workout', 'Post-workout'], ['travel', 'Travel / on the go']];
   var SLOT = {}; SLOTS.forEach(function (s) { SLOT[s[0]] = s[1]; });
   var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var DIET = [['veg', 'Vegetarian'], ['egg', 'Eggetarian'], ['nonveg', 'Non-vegetarian'], ['vegan', 'Vegan'], ['jain', 'Jain'], ['halal', 'Halal']];
@@ -23,7 +23,7 @@
   var FLAG = {
     consent_missing: ['Consent missing', 'red', 3], safety_screen_missing: ['Safety screen due', 'red', 3], clearance_required: ['Clearance needed', 'red', 3],
     rapid_loss: ['Losing too fast', 'red', 3], weight_rising: ['Weight rising', 'gold', 2], no_logs_48h: ['Not logging', 'gold', 2], low_energy: ['Low energy', 'gold', 2],
-    review_due: ['Review due', 'blue', 1], no_published_plan: ['Plan not sent', 'blue', 1], weigh_in_due: ['Weigh-in due', 'blue', 1], event_within_14d: ['Event soon', 'pri', 1]
+    new_signup: ['New sign-up', 'pri', 2], unread_message: ['New message', 'blue', 2], review_due: ['Review due', 'blue', 1], no_published_plan: ['Plan not sent', 'blue', 1], weigh_in_due: ['Weigh-in due', 'blue', 1], event_within_14d: ['Event soon', 'pri', 1]
   };
   function flagPills(arr, max) {
     var f = (arr || []).slice().sort(function (a, b) { return ((FLAG[b] || [])[2] || 0) - ((FLAG[a] || [])[2] || 0); });

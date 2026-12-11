@@ -87,8 +87,29 @@ SNAP['plan_meals'] = [{'id': 'pm%d%d' % (d, k), 'plan_id': SNAP['plans'][0]['id'
 SNAP['plans'][0]['coach_note'] = 'Great week so far. Keep the water up.'
 for l in SNAP['meal_logs']: l['recorded_by'] = UID; l['plan_meal_id'] = 'pm%d0' % _today.weekday()
 SNAP['consent_notices'][0]['body'] = SNAP['consent_notices'][0]['body'][:400]
+SNAP['client_daily'] = [{'day': str(_today - _d.timedelta(days=59 - i)), 'kcal': 1300 + (i * 37) % 400, 'protein': 60, 'meals': 4 if i % 6 else 0, 'on_plan': 3 if i % 4 else 1, 'off_plan': 1 if i % 3 == 0 else 0, 'skipped': 0,
+    'move_min': (i * 13) % 50, 'burn': 150, 'steps': 6000 + i * 200, 'water': 1.5 + (i % 5) * 0.4, 'sleep': 5.5 + (i % 5) * 0.7, 'energy': 1 + i % 5, 'mood': 2 + i % 4, 'hunger': 1 + (i * 3) % 5} for i in range(60)]
+SNAP['my_client'][0]['start_date'] = str(_today - _d.timedelta(days=40))
+SNAP['plan_sessions'] = [{'id': 'ps%d' % d, 'plan_id': SNAP['plans'][0]['id'], 'day_index': d, 'activity_code': None, 'title': 'Brisk walk + core', 'minutes': 40, 'intensity': 'moderate', 'details': '30 min brisk walk\n3 x 12 glute bridges', 'position': 0, 'activities': None} for d in (0, 2, 4, _today.weekday())]
+SNAP['messages'] = [{'id': 'm1', 'client_id': cl['id'], 'sender': 'x', 'from_staff': True, 'body': 'Great consistency this week! Try adding 10 more minutes to Thursday\'s walk.', 'created_at': str(_today) + 'T04:00:00Z', 'read_at': None},
+                    {'id': 'm2', 'client_id': cl['id'], 'sender': UID, 'from_staff': False, 'body': 'Thank you! Will do.', 'created_at': str(_today) + 'T05:00:00Z', 'read_at': None}]
+SNAP['community_profiles'] = [{'client_id': cl['id'], 'alias': 'Bride2Be_A', 'city': 'Delhi', 'show_on_leaderboard': True, 'created_at': '2026-12-01T00:00:00Z'}]
+SNAP['leaderboard'] = [{'alias': n, 'city': c, 'streak': s, 'on_plan_pct': o, 'active_min_7d': m, 'checkins_7d': k, 'points': pt, 'is_me': n == 'Bride2Be_A'} for n, c, s, o, m, k, pt in
+    [('FitNisha', 'Delhi', 21, 92, 260, 7, 117), ('Bride2Be_A', 'Delhi', 12, 85, 180, 6, 100), ('Meher.R', 'Mumbai', 9, 78, 150, 5, 85), ('Sana_K', 'Pune', 4, 60, 90, 4, 57)]]
+SNAP['community_posts'] = [{'id': 'cp1', 'client_id': 'z', 'kind': 'win', 'body': 'Fit into my engagement lehenga without alterations today!', 'city': 'Delhi', 'status': 'visible', 'created_at': str(_today) + 'T03:00:00Z', 'community_profiles': {'alias': 'FitNisha', 'city': 'Delhi'}}]
+SNAP['foods'] = [{'id': 'IL003', 'name': 'Paneer', 'local_names': 'Paneer, cottage cheese', 'kcal': 305.4, 'protein_g': 18.86, 'source_id': 'IFCT_2017'}]
+SNAP['post_cheers'] = [{'post_id': 'cp1', 'client_id': cl['id']}]
+SNAP['community_events'] = [{'id': 'ev1', 'client_id': 'z', 'city': 'Delhi', 'title': 'Sunday walk at Lodhi Garden', 'details': 'Easy pace, 45 minutes.', 'place': 'Gate 1, Lodhi Garden', 'starts_at': str(_today + _d.timedelta(days=3)) + 'T01:30:00Z', 'capacity': 12, 'status': 'open', 'community_profiles': {'alias': 'FitNisha'}}]
+SNAP['event_rsvps'] = [{'event_id': 'ev1', 'client_id': 'z'}]
+SNAP['market_listings'] = [
+  {'id': 'ml1', 'category': 'restaurant_meal', 'title': 'Paneer tikka bowl with brown rice', 'description': 'Grilled paneer, brown rice, salad.', 'seller_name': 'Sample kitchen', 'city': 'Delhi', 'price_inr': 329, 'url': None, 'kcal': 520, 'protein_g': 28, 'carb_g': 48, 'fat_g': 22, 'fibre_g': 7, 'serving_desc': '1 bowl, 380 g', 'nutrition_basis': 'declared_by_seller', 'fssai_licence': None, 'is_sample': True, 'active': True},
+  {'id': 'ml2', 'category': 'scale_kitchen', 'title': 'Kitchen scale, 1 g steps', 'description': 'Up to 5 kg with tare.', 'seller_name': 'Sample seller', 'city': None, 'price_inr': 449, 'url': 'https://example.com', 'kcal': None, 'is_sample': True, 'active': True}]
+SNAP['consent_notices'].append({'id': 'cn-comm', 'purpose': 'community', 'version': '1.0', 'body': 'Community participation (optional) ...', 'published_at': '2026-12-11T00:00:00Z'})
 
-pages = ['#/today', '#/plan', '#/move', '#/progress', '#/me']
+if os.environ.get('ONBOARD'):
+    SNAP['my_client'] = []
+    for r in SNAP['profiles']: r['role'] = 'client'
+pages = ['#/today', '#/plan', '#/progress/overview', '#/progress/calendar', '#/progress/trackers', '#/progress/badges', '#/community/leaderboard', '#/community/wins', '#/community/activities', '#/shop', '#/messages', '#/me']
 errors = []
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -99,18 +120,32 @@ with sync_playwright() as pw:
     pg.goto('http://127.0.0.1:8766/app/index.html')
     pg.screenshot(path=os.path.join(os.path.dirname(__file__), 'shots', 'c_login.png'))
     pg.fill('#lE', 'client@example.invalid'); pg.fill('#lP', 'test-password-123'); pg.click('#lf button')
+    if os.environ.get('ONBOARD'):
+        pg.wait_for_selector('#obS', timeout=8000); out = os.path.join(os.path.dirname(__file__), 'shots')
+        pg.screenshot(path=os.path.join(out, 'c_onb1.png'), full_page=True)
+        pg.fill('#oName', 'Test Person'); pg.click('#obNext'); pg.wait_for_timeout(200)
+        pg.fill('#oAge', '28'); pg.select_option('#oSex', 'female'); pg.fill('#oH', '162'); pg.fill('#oW', '68'); pg.click('#obNext'); pg.wait_for_timeout(200)
+        pg.select_option('#oAct', 'sedentary'); pg.click('#obNext'); pg.select_option('#oDiet', 'veg'); pg.click('#obNext'); pg.click('#obNext'); pg.wait_for_timeout(200)
+        pg.screenshot(path=os.path.join(out, 'c_onb_safety.png'), full_page=True)
+        for i, v in [('sAdult', 'true'), ('sPreg', 'no'), ('sCond', 'false'), ('sMed', 'false'), ('sInj', 'false'), ('sEd', 'no'), ('sSurg', 'false')]: pg.select_option('#' + i, v)
+        pg.click('#obNext'); pg.click('#obNext'); pg.wait_for_timeout(200); pg.check('#cOk'); pg.click('#obNext'); pg.wait_for_timeout(800)
+        print('onboarding submitted; title now:', pg.inner_text('#gTitle') if pg.is_visible('#gate') else 'app')
+        b.close(); srv.shutdown(); print('\nERRORS:' if errors else '\nNO JS ERRORS', *errors, sep='\n'); sys.exit(1 if errors else 0)
     pg.wait_for_selector('#app:not(.hidden)', timeout=8000)
     out = os.path.join(os.path.dirname(__file__), 'shots'); os.makedirs(out, exist_ok=True)
     for h in pages:
         pg.evaluate('h => location.hash = h', h); pg.wait_for_timeout(800)
-        pg.screenshot(path=os.path.join(out, 'c_' + h[2:] + '.png'), full_page=True)
+        pg.screenshot(path=os.path.join(out, 'c_' + h[2:].replace('/', '_') + '.png'), full_page=True)
         print('ok', h, '|', pg.inner_text('#main')[:80].replace('\n', ' '))
     pg.evaluate('h => location.hash = h', '#/today'); pg.wait_for_timeout(700)
     pg.click('[data-swap]'); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(out, 'c_swap.png')); pg.keyboard.press('Escape')
-    pg.click('[data-w="0.25"]'); print('water:', pg.inner_text('#wv'))
-    pg.evaluate('h => location.hash = h', '#/progress'); pg.wait_for_timeout(700)
+    pg.click('#qSnap'); pg.wait_for_timeout(400); pg.fill('#fQ', 'paneer'); pg.wait_for_timeout(600)
+    if pg.query_selector('#fR [data-f]'): pg.click('#fR [data-f]'); pg.wait_for_timeout(200)
+    print('meal total:', pg.inner_text('#fTot')); pg.screenshot(path=os.path.join(out, 'c_meal.png')); pg.keyboard.press('Escape')
+    pg.click('[data-sess]'); pg.wait_for_timeout(400); pg.screenshot(path=os.path.join(out, 'c_workout.png')); pg.keyboard.press('Escape')
+    pg.evaluate('h => location.hash = h', '#/progress/badges'); pg.wait_for_timeout(800)
     got = pg.query_selector('.bdg:not(.off)')
-    if got: got.click(); pg.wait_for_timeout(300); pg.screenshot(path=os.path.join(out, 'c_badge.png'))
+    if got: got.click(); pg.wait_for_timeout(500); pg.screenshot(path=os.path.join(out, 'c_badge.png'))
     b.close()
 srv.shutdown()
 print('\nERRORS:' if errors else '\nNO JS ERRORS', *errors, sep='\n')

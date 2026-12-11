@@ -3,7 +3,7 @@
   'use strict';
   var A = window.APP, U = window.UI, E = window.Engine, sb = A.sb, S = A.S, q = A.q, one = A.one, $ = U.$, esc = U.esc, I = U.icon, on = A.on;
   var val = U.val, num = U.num;
-  var TABS = [['overview', 'Overview'], ['nutrition', 'Nutrition'], ['activity', 'Activity'], ['checkins', 'Check-ins'], ['progress', 'Progress'], ['notes', 'Notes'], ['profile', 'Profile']];
+  var TABS = [['overview', 'Overview'], ['messages', 'Messages'], ['nutrition', 'Nutrition'], ['activity', 'Activity'], ['checkins', 'Check-ins'], ['progress', 'Progress'], ['notes', 'Notes'], ['profile', 'Profile']];
   var ctx, wk = null;
 
   A.views.client = async function (id, tab) {
@@ -32,7 +32,7 @@
       (en && en.event_date ? '<div class="count"><div><div class="big">' + Math.max(0, Math.round((new Date(en.event_date) - new Date(U.istToday())) / 864e5)) + '</div><div class="xs dim">days to go</div></div><div class="sm"><b>' + esc(en.programs.event_label || 'Event') + '</b><div class="dim">' + U.dt(en.event_date) + '</div></div></div>' : '') + '</div></div>' +
       '<nav class="tabs">' + TABS.map(function (t) { return '<a href="#/clients/' + id + '/' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</a>'; }).join('') + '</nav><div id="tab"></div>';
     $('hNote').onclick = function () { A.reviewDrawer(id, cl.full_name, function () { if (tab === 'notes' || tab === 'overview') A.views.client(id, tab); }); };
-    var f = { overview: tOverview, nutrition: tNutrition, activity: tActivity, checkins: tCheckins, progress: tProgress, notes: tNotes, profile: tProfile }[tab] || tOverview;
+    var f = { overview: tOverview, messages: tMessages, nutrition: tNutrition, activity: tActivity, checkins: tCheckins, progress: tProgress, notes: tNotes, profile: tProfile }[tab] || tOverview;
     await f();
   };
   function reload(tab) { S.roster = null; return A.views.client(ctx.id, tab); }
@@ -69,6 +69,16 @@
     U.bars($('chK'), daily.map(function (x) { return { l: U.dshort(x.day), v: x.kcal ? +x.kcal : 0, t: t ? t.kcal : null }; }), { unit: ' kcal', min: t ? t.kcal : 1 });
     U.line($('chW'), ms.map(function (m) { return { x: m.measured_on, y: m.weight_kg }; }), { goal: ctx.en && ctx.en.goal_weight_kg, unit: ' kg' });
     $('oLog').onclick = function () { mealDrawer(function () { reload('overview'); }); };
+  }
+
+  /* ---------- Messages ---------- */
+  async function tMessages() {
+    var list = await q(sb.from('messages').select('*').eq('client_id', ctx.id).order('created_at').limit(300)) || [];
+    $('tab').innerHTML = '<div class="card" style="max-width:760px"><div class="thread">' + (list.length ? list.map(function (m) { return '<div class="bub ' + (m.from_staff ? 'me' : 'them') + '"><div>' + esc(m.body) + '</div><span>' + U.dtime(m.created_at) + (m.from_staff && m.read_at ? ' · Read' : '') + '</span></div>'; }).join('') : '<div class="empty sm">No messages yet</div>') + '</div>' +
+      '<div class="row" style="margin-top:12px;align-items:flex-end"><textarea id="cmT" rows="2" maxlength="2000" placeholder="Write to ' + esc(ctx.cl.full_name.split(' ')[0]) + '" style="flex:1"></textarea><button class="btn pri" id="cmGo">' + I('send', 's') + 'Send</button></div></div>';
+    var ids = list.filter(function (m) { return !m.from_staff && !m.read_at; }).map(function (m) { return m.id; });
+    if (ids.length) { await sb.from('messages').update({ read_at: new Date().toISOString() }).in('id', ids); S.roster = null; }
+    $('cmGo').onclick = async function () { var b = val('cmT'); if (!b) return; if (await q(sb.from('messages').insert({ client_id: ctx.id, body: b }))) tMessages(); };
   }
 
   /* ---------- Nutrition ---------- */
@@ -128,7 +138,7 @@
     if (!wk) wk = U.monday(U.istToday());
     var r = await Promise.all([
       q(sb.from('plans').select('*').eq('client_id', ctx.id).order('created_at', { ascending: false })),
-      q(sb.from('plan_templates').select('id, name, kcal_per_day, meals').order('name'))
+      q(sb.from('plan_templates').select('id, name, kcal_per_day, meals, sessions').order('name'))
     ]);
     var plans = r[0] || [], tpls = r[1] || [];
     var wkPlans = plans.filter(function (p) { return p.week_start === wk; });
@@ -148,6 +158,7 @@
       return;
     }
     var meals = await q(sb.from('plan_meals').select('*, recipes(id, name, per_serving, diet_tags, status)').eq('plan_id', p.id)) || [];
+    var sessions = await q(sb.from('plan_sessions').select('*').eq('plan_id', p.id).order('position')) || [];
     var draft = p.status === 'draft', tg = p.target_id && t && p.target_id === t.id ? t : (await one(sb.from('targets').select('*').eq('id', p.target_id).maybeSingle())) || t || {};
     var diet = (ctx.intake || {}).diet_pref, today = U.istToday();
     var base = ['breakfast', 'mid_morning', 'lunch', 'evening_snack', 'dinner'];
@@ -174,6 +185,13 @@
         }).join('') + (draft ? '<button class="add" data-add="' + d + '|' + s[0] + '">+ Add</button>' : '') + '</div>';
       }
     });
+    h += '<div class="h">Workout</div>';
+    for (var wd = 0; wd < 7; wd++) {
+      h += '<div class="cell">' + sessions.filter(function (x) { return x.day_index === wd; }).map(function (x) {
+        return '<div class="meal wk" data-sess="' + x.id + '" style="cursor:pointer"><span><b>' + esc(x.title) + '</b><span class="xs dim">' + (x.minutes ? x.minutes + ' min' : '') + (x.intensity ? ' · ' + x.intensity : '') + '</span></span>' +
+          (draft ? '<button class="x" data-srm="' + x.id + '" aria-label="Remove">' + I('x', 's') + '</button>' : '') + '</div>';
+      }).join('') + (draft ? '<button class="add" data-sadd="' + wd + '">+ Workout</button>' : '') + '</div>';
+    }
     h += '<div class="h">Total</div>' + tot.map(function (x) {
       var pct = tg.kcal ? Math.min(100, x.k / tg.kcal * 100) : 0;
       return '<div class="daytot"><b>' + U.n0(x.k) + '</b> <span class="dim">kcal</span> · <b>' + U.n0(x.p) + '</b> <span class="dim">g P</span><div class="mbar"><b class="' + (x.k > (tg.kcal || 0) * 1.05 ? 'over' : '') + '" style="width:' + pct + '%"></b></div></div>';
@@ -189,15 +207,18 @@
     if ($('pEdit')) $('pEdit').onclick = function () { setSt('draft', 'Back to editing'); };
     if ($('pArchive')) $('pArchive').onclick = async function () { if (await U.confirm('Archive this plan?', '', 'Archive')) setSt('archived', 'Archived'); };
     if ($('pDel')) $('pDel').onclick = async function () { if (await U.confirm('Delete this plan?', '', 'Delete', true) && await q(sb.from('plans').delete().eq('id', p.id))) { U.toast('Deleted'); again(); } };
-    if ($('pCopy')) $('pCopy').onclick = async function () { var np = await copyPlan(Object.assign({ meals: meals }, p), U.addDays(p.week_start, 7), t); if (np) { wk = np.week_start; again(); } };
+    if ($('pCopy')) $('pCopy').onclick = async function () { var np = await copyPlan(Object.assign({ meals: meals, sessions: sessions }, p), U.addDays(p.week_start, 7), t); if (np) { wk = np.week_start; again(); } };
     if ($('pTpl')) $('pTpl').onclick = function () { pickTemplate(tpls, async function (tp) { await applyTemplate(p.id, tp); again(); }); };
-    if ($('pSaveT')) $('pSaveT').onclick = function () { saveTemplate(meals, tot); };
+    if ($('pSaveT')) $('pSaveT').onclick = function () { saveTemplate(meals, tot, sessions); };
     async function saveNotes() { if (draft && (val('pNote') !== (p.coach_note || null) || val('pMove') !== (p.movement_note || null))) { if (await q(sb.from('plans').update({ coach_note: val('pNote'), movement_note: val('pMove') }).eq('id', p.id))) { p.coach_note = val('pNote'); p.movement_note = val('pMove'); } } }
     if (draft) { $('pNote').onblur = saveNotes; $('pMove').onblur = saveNotes; }
     if ($('pSlot')) $('pSlot').onchange = function () { if (this.value) pickRecipe(p.id, 0, this.value, again); };
     on('[data-rm]', 'click', async function (b, e) { e.stopPropagation(); if (await q(sb.from('plan_meals').delete().eq('id', b.dataset.rm))) again(); });
     on('[data-add]', 'click', function (b) { var a = b.dataset.add.split('|'); pickRecipe(p.id, +a[0], a[1], again); });
-    on('[data-cpday]', 'click', function (b) { copyDay(p.id, +b.dataset.cpday, meals, again); });
+    on('[data-cpday]', 'click', function (b) { copyDay(p.id, +b.dataset.cpday, meals, again, sessions); });
+    on('[data-srm]', 'click', async function (b, e) { e.stopPropagation(); if (await q(sb.from('plan_sessions').delete().eq('id', b.dataset.srm))) again(); });
+    on('[data-sadd]', 'click', function (b) { sessionDrawer(p.id, +b.dataset.sadd, null, true, again); });
+    on('[data-sess]', 'click', function (el) { sessionDrawer(p.id, null, sessions.find(function (x) { return x.id === el.dataset.sess; }), draft, again); });
     on('[data-meal]', 'click', function (el) { mealEdit(meals.find(function (m) { return m.id === el.dataset.meal; }), draft, again); });
   }
   U.DAYS_PLACEHOLDER = '<!--days-->';
@@ -215,44 +236,75 @@
     var np = await q(sb.from('plans').insert({ client_id: ctx.id, week_start: week, target_id: t.id, coach_note: src.coach_note, movement_note: src.movement_note }).select().single());
     if (!np) return null;
     if (meals.length && !(await q(sb.from('plan_meals').insert(meals.map(function (m) { return { plan_id: np.id, day_index: m.day_index, slot: m.slot, recipe_id: m.recipe_id, servings: m.servings, alternative_recipe_ids: m.alternative_recipe_ids, note: m.note }; }))))) return np;
+    var ss = src.sessions || await q(sb.from('plan_sessions').select('*').eq('plan_id', src.id)) || [];
+    if (ss.length) await q(sb.from('plan_sessions').insert(ss.map(sessRow(np.id))));
     U.toast('Copied to week of ' + U.dt(week)); return np;
   }
+  function sessRow(pid) { return function (x) { return { plan_id: pid, day_index: x.day_index, activity_code: x.activity_code || null, title: x.title, minutes: x.minutes || null, intensity: x.intensity || null, details: x.details || null, position: x.position || 0 }; }; }
+  function sessionDrawer(pid, day, x, edit, done) {
+    x = x || { day_index: day };
+    var acts = S.activities;
+    U.open(U.dhead(x.id ? x.title : 'Workout · ' + A.DAYS[day]) +
+      '<label class="f">Activity<select id="sxA"' + (edit ? '' : ' disabled') + '><option value="">Custom</option>' + U.opt(acts.map(function (a) { return [a.code, a.display_name]; }), x.activity_code) + '</select></label>' +
+      '<label class="f">Title<input id="sxT" maxlength="120" value="' + esc(x.title) + '"' + (edit ? '' : ' disabled') + ' placeholder="e.g. Brisk walk, lower-body strength"></label>' +
+      '<div class="grid g2"><label class="f">Minutes<input id="sxM" type="number" min="1" max="300" value="' + esc(x.minutes) + '"' + (edit ? '' : ' disabled') + '></label><label class="f">Intensity<select id="sxI"' + (edit ? '' : ' disabled') + '><option value=""></option>' + U.opt([['easy', 'Easy'], ['moderate', 'Moderate'], ['hard', 'Hard']], x.intensity) + '</select></label></div>' +
+      '<label class="f">Details<textarea id="sxD" rows="5" maxlength="2000"' + (edit ? '' : ' disabled') + ' placeholder="Sets, reps, rest, cues">' + esc(x.details) + '</textarea></label>' +
+      (edit && !x.id ? '<label class="f">Repeat<select id="sxR">' + U.opt([['one', 'This day'], ['mwf', 'Mon, Wed, Fri'], ['tts', 'Tue, Thu, Sat'], ['wk', 'Mon–Fri'], ['all', 'Every day']]) + '</select></label>' : '') +
+      (edit ? '<div class="row">' + (x.id ? '<button class="btn danger" id="sxDel">' + I('trash', 's') + 'Remove</button>' : '') + '<span class="sp"></span><button class="btn pri" id="sxGo">Save</button></div>' : ''), {}, function () {
+      if (!edit) return;
+      $('sxA').onchange = function () { var a = acts.find(function (y) { return y.code === $('sxA').value; }); if (a && !val('sxT')) $('sxT').value = a.display_name; };
+      $('sxGo').onclick = async function () {
+        if (!val('sxT')) return $('sxT').reportValidity();
+        var row = { activity_code: val('sxA'), title: val('sxT'), minutes: num('sxM'), intensity: val('sxI'), details: val('sxD') };
+        if (x.id) { if (await q(sb.from('plan_sessions').update(row).eq('id', x.id))) { U.close(); done(); } return; }
+        var rp = val('sxR'), days = rp === 'all' ? [0, 1, 2, 3, 4, 5, 6] : rp === 'wk' ? [0, 1, 2, 3, 4] : rp === 'mwf' ? [0, 2, 4] : rp === 'tts' ? [1, 3, 5] : [day];
+        if (await q(sb.from('plan_sessions').insert(days.map(function (d) { return Object.assign({ plan_id: pid, day_index: d }, row); })))) { U.close(); done(); }
+      };
+      if ($('sxDel')) $('sxDel').onclick = async function () { if (await q(sb.from('plan_sessions').delete().eq('id', x.id))) { U.close(); done(); } };
+    });
+  }
   function pickTemplate(tpls, cb) {
-    U.open(U.dhead('Apply template') + '<div class="res">' + tpls.map(function (t) { return '<button data-t="' + t.id + '"><span class="score tone-gold" style="width:36px;height:36px">' + I('layers', 's') + '</span><span class="sp"><b>' + esc(t.name) + '</b><div class="xs dim">' + (t.meals || []).length + ' meals</div></span><span class="sm">' + U.n0(t.kcal_per_day) + ' kcal/day</span></button>'; }).join('') + '</div>', {}, function () {
+    U.open(U.dhead('Apply template') + '<div class="res">' + tpls.map(function (t) { return '<button data-t="' + t.id + '"><span class="score tone-gold" style="width:36px;height:36px">' + I('layers', 's') + '</span><span class="sp"><b>' + esc(t.name) + '</b><div class="xs dim">' + (t.meals || []).length + ' meals · ' + (t.sessions || []).length + ' workouts</div></span><span class="sm">' + U.n0(t.kcal_per_day) + ' kcal/day</span></button>'; }).join('') + '</div>', {}, function () {
       on('[data-t]', 'click', function (b) { U.close(); cb(tpls.find(function (x) { return x.id === b.dataset.t; })); }, $('layer'));
     });
   }
   async function applyTemplate(pid, tp) {
     var ids = (tp.meals || []).map(function (m) { return m.recipe_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    if (!ids.length) return;
+    if (!ids.length && !(tp.sessions || []).length) return;
     var recs = await q(sb.from('recipes').select('id, status, diet_tags').in('id', ids)) || [], ok = {};
     recs.forEach(function (r) { if (r.status === 'approved' && !A.conflicts((ctx.intake || {}).diet_pref, r.diet_tags).length) ok[r.id] = 1; });
     var rows = tp.meals.filter(function (m) { return ok[m.recipe_id]; }).map(function (m) { return { plan_id: pid, day_index: m.day_index, slot: m.slot, recipe_id: m.recipe_id, servings: m.servings || 1, alternative_recipe_ids: (m.alternative_recipe_ids || []).filter(function (x) { return ok[x]; }), note: m.note || null }; });
     if (rows.length && !(await q(sb.from('plan_meals').insert(rows)))) return;
+    if ((tp.sessions || []).length) await q(sb.from('plan_sessions').insert(tp.sessions.map(sessRow(pid))));
     var skipped = tp.meals.length - rows.length;
     U.toast(rows.length + ' meals added' + (skipped ? ', ' + skipped + ' skipped' : ''), !!skipped && !rows.length);
   }
-  function saveTemplate(meals, tot) {
+  function saveTemplate(meals, tot, sessions) {
     var days = tot.filter(function (x) { return x.k > 0; });
     U.open(U.dhead('Save as template') + '<label class="f">Name<input id="stN" required></label><label class="f">Description<textarea id="stD" rows="3"></textarea></label>' +
       '<div class="row"><span class="sp"></span><button class="btn" data-close>Cancel</button><button class="btn pri" id="stGo">Save</button></div>', { center: true }, function () {
       $('stGo').onclick = async function () {
         if (!val('stN')) return $('stN').reportValidity();
         var row = { name: val('stN'), description: val('stD'), kcal_per_day: days.length ? Math.round(days.reduce(function (s, x) { return s + x.k; }, 0) / days.length) : null,
-          meals: meals.map(function (m) { return { day_index: m.day_index, slot: m.slot, recipe_id: m.recipe_id, servings: +m.servings, alternative_recipe_ids: m.alternative_recipe_ids, note: m.note }; }) };
+          meals: meals.map(function (m) { return { day_index: m.day_index, slot: m.slot, recipe_id: m.recipe_id, servings: +m.servings, alternative_recipe_ids: m.alternative_recipe_ids, note: m.note }; }),
+          sessions: (sessions || []).map(function (x) { return { day_index: x.day_index, activity_code: x.activity_code, title: x.title, minutes: x.minutes, intensity: x.intensity, details: x.details, position: x.position }; }) };
         if (await q(sb.from('plan_templates').insert(row))) { U.close(); U.toast('Template saved'); }
       };
     });
   }
-  function copyDay(pid, from, meals, done) {
+  function copyDay(pid, from, meals, done, sessions) {
+    var srcS = (sessions || []).filter(function (x) { return x.day_index === from; });
     var src = meals.filter(function (m) { return m.day_index === from; });
     U.open(U.dhead('Copy ' + A.DAYS[from] + ' to') + '<div class="row">' + A.DAYS.map(function (d, i) { return i === from ? '' : '<label class="pill" style="padding:8px 12px;cursor:pointer"><input type="checkbox" data-cd="' + i + '"> ' + d + '</label>'; }).join('') + '</div>' +
-      '<label class="row nw sm"><input type="checkbox" id="cdRep" checked> Replace existing meals on those days</label><div class="row"><span class="sp"></span><button class="btn" data-close>Cancel</button><button class="btn pri" id="cdGo">Copy ' + src.length + ' meals</button></div>', { center: true }, function () {
+      '<label class="row nw sm"><input type="checkbox" id="cdRep" checked> Replace existing meals on those days</label><div class="row"><span class="sp"></span><button class="btn" data-close>Cancel</button><button class="btn pri" id="cdGo">Copy day</button></div>', { center: true }, function () {
       $('cdGo').onclick = async function () {
         var to = [].map.call(document.querySelectorAll('[data-cd]:checked'), function (x) { return +x.dataset.cd; }); if (!to.length) return;
         if ($('cdRep').checked) { var del = meals.filter(function (m) { return to.indexOf(m.day_index) >= 0; }).map(function (m) { return m.id; }); if (del.length && !(await q(sb.from('plan_meals').delete().in('id', del)))) return; }
         var rows = []; to.forEach(function (d) { src.forEach(function (m) { rows.push({ plan_id: pid, day_index: d, slot: m.slot, recipe_id: m.recipe_id, servings: m.servings, alternative_recipe_ids: m.alternative_recipe_ids, note: m.note }); }); });
-        if (await q(sb.from('plan_meals').insert(rows))) { U.close(); U.toast('Copied'); done(); }
+        if (rows.length && !(await q(sb.from('plan_meals').insert(rows)))) return;
+        if (srcS.length) { if ($('cdRep').checked) { var dS = (sessions || []).filter(function (x) { return to.indexOf(x.day_index) >= 0; }).map(function (x) { return x.id; }); if (dS.length) await q(sb.from('plan_sessions').delete().in('id', dS)); }
+          var sr = []; to.forEach(function (d) { srcS.forEach(function (x) { sr.push(Object.assign(sessRow(pid)(x), { day_index: d })); }); }); await q(sb.from('plan_sessions').insert(sr)); }
+        U.close(); U.toast('Copied'); done();
       };
     });
   }
