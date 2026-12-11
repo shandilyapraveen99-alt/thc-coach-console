@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var A = window.APP, U = window.UI, E = window.Engine, sb = A.sb, S = A.S, q = A.q, $ = U.$, esc = U.esc, I = U.icon, on = A.on, val = U.val, num = U.num;
+  var CUISINES = ['North Indian', 'Punjabi', 'Mughlai', 'Awadhi', 'Kashmiri', 'Rajasthani', 'Gujarati', 'Maharashtrian', 'Goan', 'Parsi', 'Sindhi', 'Bihari', 'Bengali', 'Odia', 'Assamese', 'North-East', 'South Indian', 'Chettinad', 'Kerala', 'Karnataka', 'Andhra', 'Telangana', 'Hyderabadi', 'Indo-Chinese', 'Continental', 'Continental-Indian', 'Mediterranean', 'Jain', 'All-India'];
   var RST = { draft: ['Not reviewed', 'gold'], approved: ['Approved', 'pri'], retired: ['Retired', ''] };
   function rPill(s) { var x = RST[s]; return '<span class="pill ' + x[1] + '">' + x[0] + '</span>'; }
   var TAG = { meat: 'Meat', fish: 'Fish', egg: 'Egg', dairy: 'Dairy', honey: 'Honey', root: 'Root veg', fungi: 'Mushroom', pork: 'Pork', alcohol: 'Alcohol' };
@@ -9,27 +10,41 @@
     var p = (ps.protein_g || 0) * 4, c = (ps.carb_g || 0) * 4, f = (ps.fat_g || 0) * 9, t = p + c + f || 1;
     return '<div class="macro"><b style="width:' + p / t * 100 + '%"></b><b style="width:' + c / t * 100 + '%"></b><b style="width:' + f / t * 100 + '%"></b></div>';
   }
-  var RF = { st: 'all', slot: '', q: '' };
+  var RF = { st: 'all', slot: '', q: '', cu: '' }, SEL = {};
 
   A.views.recipes = async function () {
-    var list = await q(sb.from('recipes').select('id, name, status, servings, prep_method, meal_slots, per_serving, nutrition_score, nutrition_score_male, diet_tags').order('name')); if (!list) return;
+    var list = await q(sb.from('recipes').select('id, name, cuisine, status, servings, prep_method, meal_slots, per_serving, nutrition_score, nutrition_score_male, diet_tags').order('name')); if (!list) return;
     var cnt = { all: list.length, approved: 0, draft: 0, retired: 0 }; list.forEach(function (r) { cnt[r.status]++; });
     $('main').innerHTML = '<div class="head"><h1>Recipes</h1><span class="pill">' + list.length + '</span><span class="sp"></span><button class="btn pri" id="newRec">' + I('plus', 's') + 'New recipe</button></div>' +
       '<div class="row" style="margin-bottom:16px"><div class="seg" id="rs">' + [['all', 'All'], ['approved', 'Approved'], ['draft', 'Not reviewed'], ['retired', 'Retired']].map(function (x) { return '<button data-st="' + x[0] + '" class="' + (RF.st === x[0] ? 'on' : '') + '">' + x[1] + ' <span class="dim">' + cnt[x[0]] + '</span></button>'; }).join('') + '</div>' +
-      '<select id="rSlot" style="width:auto;height:36px"><option value="">All meals</option>' + U.opt(A.SLOTS, RF.slot) + '</select><span class="sp"></span>' +
-      '<label class="search" style="max-width:260px;height:36px">' + I('search', 's') + '<input id="rq" placeholder="Filter recipes" value="' + esc(RF.q) + '"></label></div><div class="rgrid" id="rg"></div>';
+      '<select id="rSlot" style="width:auto;height:36px"><option value="">All meals</option>' + U.opt(A.SLOTS, RF.slot) + '</select>' +
+      '<select id="rCu" style="width:auto;height:36px"><option value="">All cuisines</option>' + U.opt(list.map(function (r) { return r.cuisine; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort(), RF.cu) + '</select><span class="sp"></span>' +
+      '<label class="search" style="max-width:260px;height:36px">' + I('search', 's') + '<input id="rq" placeholder="Filter recipes" value="' + esc(RF.q) + '"></label></div>' +
+      '<div class="row hidden" id="bulk" style="margin:-4px 0 14px"><span class="pill gold" id="bulkN"></span><button class="btn sm" id="bulkAll">Select all shown</button><button class="btn sm" id="bulkNone">Clear</button><span class="sp"></span><button class="btn sm pri" id="bulkGo">' + I('check', 's') + 'Approve selected</button></div><div class="rgrid" id="rg"></div>';
     function draw() {
-      var L = list.filter(function (r) { return (RF.st === 'all' || r.status === RF.st) && (!RF.slot || r.meal_slots.indexOf(RF.slot) >= 0) && (!RF.q || r.name.toLowerCase().indexOf(RF.q.toLowerCase()) >= 0); });
+      var L = list.filter(function (r) { return (RF.st === 'all' || r.status === RF.st) && (!RF.slot || r.meal_slots.indexOf(RF.slot) >= 0) && (!RF.cu || r.cuisine === RF.cu) && (!RF.q || r.name.toLowerCase().indexOf(RF.q.toLowerCase()) >= 0); });
+      var review = RF.st === 'draft'; $('bulk').classList.toggle('hidden', !review); $('bulkN').textContent = Object.keys(SEL).length + ' selected';
       $('rg').innerHTML = L.map(function (r) {
         var ps = r.per_serving || {};
-        return '<div class="rcard" data-go="#/recipes/' + r.id + '"><div class="top"><div><h3>' + esc(r.name) + '</h3><div class="xs dim" style="margin-top:3px">' + (r.meal_slots.slice(0, 2).map(function (s) { return esc(A.SLOT[s]); }).join(', ') || '—') + '</div></div>' + A.scoreBadge(r.nutrition_score) + '</div>' +
+        return '<div class="rcard' + (SEL[r.id] ? ' sel' : '') + '" data-go="#/recipes/' + r.id + '">' + (review ? '<label class="pick" data-pick="' + r.id + '"><input type="checkbox"' + (SEL[r.id] ? ' checked' : '') + '></label>' : '') + '<div class="top"><div><h3>' + esc(r.name) + '</h3><div class="xs dim" style="margin-top:3px">' + esc(r.cuisine || '') + ' · ' + (r.meal_slots.slice(0, 2).map(function (s) { return esc(A.SLOT[s]); }).join(', ') || '—') + '</div></div>' + A.scoreBadge(r.nutrition_score) + '</div>' +
           macro(ps) + '<div class="mstats"><div><b>' + U.n0(ps.kcal) + '</b><span>kcal</span></div><div><b>' + U.n1(ps.protein_g) + '</b><span>protein</span></div><div><b>' + U.n1(ps.carb_g) + '</b><span>carbs</span></div><div><b>' + U.n1(ps.fat_g) + '</b><span>fat</span></div></div>' +
           '<div class="row">' + rPill(r.status) + r.diet_tags.map(function (t) { return '<span class="pill">' + esc(TAG[t] || t) + '</span>'; }).join('') + '</div></div>';
       }).join('') || '<div class="empty" style="grid-column:1/-1">' + I('utensils', 'l') + 'No recipes match</div>';
-      on('[data-go]', 'click', function (el) { A.go(el.dataset.go); }, $('rg'));
+      on('[data-go]', 'click', function (el, e) { if (e.target.closest('[data-pick]')) return; A.go(el.dataset.go); }, $('rg'));
+      on('[data-pick]', 'click', function (el, e) { e.stopPropagation(); var id = el.dataset.pick, cb = el.querySelector('input'); if (e.target !== cb) cb.checked = !cb.checked; if (cb.checked) SEL[id] = 1; else delete SEL[id]; el.parentNode.classList.toggle('sel', cb.checked); $('bulkN').textContent = Object.keys(SEL).length + ' selected'; }, $('rg'));
+      $('bulkAll').onclick = function () { L.forEach(function (r) { if (r.status === 'draft' && (r.per_serving || {}).kcal) SEL[r.id] = 1; }); draw(); };
+      $('bulkNone').onclick = function () { SEL = {}; draw(); };
+      $('bulkGo').onclick = async function () {
+        var ids = Object.keys(SEL); if (!ids.length) return U.toast('Select recipes first', true);
+        if (!(await U.confirm('Approve ' + ids.length + ' recipe' + (ids.length > 1 ? 's' : '') + '?', 'You confirm each has been reviewed: ingredients, portions, method and nutrition. Approved recipes can be used in plans and cannot be edited.', 'Approve'))) return;
+        var ok = 0, fails = 0;
+        for (var i = 0; i < ids.length; i += 25) { var r2 = await A.sb.from('recipes').update({ status: 'approved' }).in('id', ids.slice(i, i + 25)).eq('status', 'draft'); if (r2.error) fails++; else ok += Math.min(25, ids.length - i); }
+        SEL = {}; U.toast(fails ? 'Some recipes could not be approved' : ok + ' approved', !!fails); A.views.recipes();
+      };
     }
     on('[data-st]', 'click', function (b) { RF.st = b.dataset.st; [].forEach.call($('rs').children, function (x) { x.classList.toggle('on', x === b); }); draw(); });
     $('rSlot').onchange = function () { RF.slot = this.value; draw(); };
+    $('rCu').onchange = function () { RF.cu = this.value; draw(); };
     $('rq').oninput = function () { RF.q = this.value; draw(); };
     $('newRec').onclick = function () {
       U.open(U.dhead('New recipe') + '<label class="f">Name<input id="nrN" required></label><div class="grid g2"><label class="f">Servings<input id="nrS" type="number" min="1" max="50" value="2"></label><label class="f">Preparation<input id="nrP" placeholder="e.g. Pressure-cooked"></label></div>' +
@@ -55,7 +70,7 @@
     var draft = rec.status === 'draft', ps = rec.per_serving || {}, d = rec.score_detail || {};
     var dis = draft ? '' : ' disabled';
     $('main').innerHTML = '<div class="head" style="margin-bottom:12px"><a class="sm dim row nw" href="#/recipes">' + I('chevl', 's') + 'Recipes</a></div>' +
-      '<div class="chead" style="grid-template-columns:auto 1fr auto">' + A.scoreBadge(rec.nutrition_score) + '<div><h1>' + esc(rec.name) + '</h1><div class="meta">' + rPill(rec.status) + (rec.prep_method ? '<span class="pill">' + esc(rec.prep_method) + '</span>' : '') + '<span class="pill">Serves ' + rec.servings + '</span>' + (ps.grams ? '<span class="pill">' + ps.grams + ' g / serving</span>' : '') + rec.diet_tags.map(function (t) { return '<span class="pill">' + esc(TAG[t] || t) + '</span>'; }).join('') + (rec.approved_at ? '<span class="pill pri">' + I('check', 's') + U.dt(rec.approved_at) + '</span>' : '') + '</div></div>' +
+      '<div class="chead" style="grid-template-columns:auto 1fr auto">' + A.scoreBadge(rec.nutrition_score) + '<div><h1>' + esc(rec.name) + '</h1><div class="meta">' + rPill(rec.status) + (rec.cuisine ? '<span class="pill pri">' + esc(rec.cuisine) + '</span>' : '') + (rec.prep_method ? '<span class="pill">' + esc(rec.prep_method) + '</span>' : '') + '<span class="pill">Serves ' + rec.servings + '</span>' + (ps.grams ? '<span class="pill">' + ps.grams + ' g / serving</span>' : '') + rec.diet_tags.map(function (t) { return '<span class="pill">' + esc(TAG[t] || t) + '</span>'; }).join('') + (rec.approved_at ? '<span class="pill pri">' + I('check', 's') + U.dt(rec.approved_at) + '</span>' : '') + '</div></div>' +
       '<div class="row nw">' + (draft ? '<button class="btn ghost ic" id="rDel" title="Delete">' + I('trash', 's') + '</button><button class="btn pri" id="rApprove"' + (ing.length ? '' : ' disabled') + '>' + I('check', 's') + 'Approve</button>' : '<button class="btn" id="rDup">' + I('copy', 's') + 'New version</button>' + (rec.status === 'approved' ? '<button class="btn" id="rRetire">Retire</button>' : '')) + '</div></div>' +
       (qa.length ? '<div class="alert gold" style="margin-top:14px">' + I('alert', 's') + '<div>' + qa.map(esc).join('<br>') + '</div></div>' : '') +
       '<div class="grid g-main" style="margin-top:14px"><div class="stack">' +
@@ -68,6 +83,7 @@
       (draft ? '<div class="grid" style="grid-template-columns:1fr 120px;margin-top:14px"><label class="search" style="max-width:none">' + I('search', 's') + '<input id="fq" placeholder="Add ingredient: paneer, moong dal, palak"></label><input id="fg" type="number" min="1" value="100" title="Grams"></div><div id="fr" class="res" style="margin-top:8px;border:none"></div>' : '') + '</div>' +
       '<div class="card"><div class="card-h"><h2>Details</h2><span class="sp"></span>' + (draft ? '<button class="btn sm" id="rfGo">Save</button>' : '') + '</div>' +
       '<div class="grid g3"><label class="f" style="grid-column:span 2">Name<input id="rfN" value="' + esc(rec.name) + '"' + dis + '></label><label class="f">Servings<input id="rfS" type="number" min="1" max="50" value="' + rec.servings + '"' + dis + '></label></div>' +
+      '<label class="f" style="margin-top:12px">Cuisine<input id="rfC" list="cuList" value="' + esc(rec.cuisine) + '"' + dis + '><datalist id="cuList">' + CUISINES.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></label>' +
       '<label class="f" style="margin-top:12px">Preparation<input id="rfP" value="' + esc(rec.prep_method) + '"' + dis + '></label>' +
       '<div class="f" style="margin-top:12px;font-size:12.5px;font-weight:650;color:var(--ink2)">Meals</div><div class="row" style="margin-top:6px">' + A.SLOTS.map(function (s) { var c = rec.meal_slots.indexOf(s[0]) >= 0; return '<label class="pill' + (c ? ' pri' : '') + '" style="padding:7px 11px;cursor:' + (draft ? 'pointer' : 'default') + '"><input type="checkbox" data-slot value="' + s[0] + '"' + (c ? ' checked' : '') + dis + ' style="display:none">' + s[1] + '</label>'; }).join('') + '</div>' +
       '<label class="f" style="margin-top:12px">Method<textarea id="rfM" rows="6" placeholder="One step per line"' + dis + '>' + esc((rec.steps || []).join('\n')) + '</textarea></label></div></div>' +
@@ -81,7 +97,7 @@
       on('[data-slot]', 'change', function (c) { c.parentNode.classList.toggle('pri', c.checked); });
       $('rfGo').onclick = async function () {
         var steps = (val('rfM') || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
-        if (await q(sb.from('recipes').update({ name: val('rfN'), prep_method: val('rfP'), servings: num('rfS'), steps: steps, meal_slots: [].map.call(document.querySelectorAll('[data-slot]:checked'), function (x) { return x.value; }), updated_at: new Date().toISOString() }).eq('id', id))) { U.toast('Saved'); A.views.recipe(id); }
+        if (await q(sb.from('recipes').update({ name: val('rfN'), cuisine: val('rfC'), prep_method: val('rfP'), servings: num('rfS'), steps: steps, meal_slots: [].map.call(document.querySelectorAll('[data-slot]:checked'), function (x) { return x.value; }), updated_at: new Date().toISOString() }).eq('id', id))) { U.toast('Saved'); A.views.recipe(id); }
       };
       $('rApprove').onclick = async function () {
         if (await U.confirm('Approve ' + rec.name + '?', qa.length ? qa.length + ' ingredient(s) need checking' : '', 'Approve') && await q(sb.from('recipes').update({ status: 'approved' }).eq('id', id))) { U.toast('Approved'); A.views.recipe(id); }
@@ -101,7 +117,7 @@
       });
     } else {
       $('rDup').onclick = async function () {
-        var nr = await q(sb.from('recipes').insert({ name: rec.name, servings: rec.servings, prep_method: rec.prep_method, steps: rec.steps, meal_slots: rec.meal_slots }).select().single()); if (!nr) return;
+        var nr = await q(sb.from('recipes').insert({ name: rec.name, cuisine: rec.cuisine, servings: rec.servings, prep_method: rec.prep_method, steps: rec.steps, meal_slots: rec.meal_slots }).select().single()); if (!nr) return;
         if (ing.length && !(await q(sb.from('recipe_ingredients').insert(ing.map(function (i) { return { recipe_id: nr.id, food_id: i.food_id, grams: i.grams, position: i.position }; }))))) return;
         U.toast('New version created'); A.go('#/recipes/' + nr.id);
       };

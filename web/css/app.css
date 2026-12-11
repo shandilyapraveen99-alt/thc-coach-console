@@ -195,3 +195,8 @@ td.r,th.r{text-align:right}
 .bub.them{align-self:flex-start;background:var(--hover);border:1px solid var(--line);border-bottom-left-radius:4px}
 .bub.me{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:4px}
 .meal.wk{border-left:3px solid var(--blue)}
+.rcard{position:relative}.rcard.sel{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri-100)}
+.rcard .pick{position:absolute;top:10px;left:10px;z-index:2;background:#fff;border-radius:6px;padding:2px;line-height:0}
+.rcard .pick+.top{padding-left:26px}
+.drawer label.search{flex:none;height:42px;min-height:42px;max-width:none}
+#plan .card-h h2{white-space:nowrap}

@@ -89,7 +89,23 @@
     $('tab').innerHTML = '<div class="grid g3">' + A.kpi('db', 'pri', U.n0(r[0].count || 0), 'Foods loaded') + A.kpi('leaf', 'gold', U.n0(r[1].count || 0), 'IFCT 2017') + A.kpi('alert', 'red', U.n0(r[2].count || 0), 'Flagged to check') + '</div>' +
       '<div class="card" style="margin-top:14px"><div class="card-h"><h2>Load or refresh</h2><span class="sp"></span>' + A.src('IFCT_2017') + A.src('USDA_SR28') + '</div>' +
       '<div class="row"><button class="btn pri" id="lf">' + I('download', 's') + 'Load food database</button><span class="sp"></span><span id="lfMsg" class="sm mut"></span></div>' +
-      '<div class="mbar" style="margin-top:14px;height:8px"><b id="lfBar" style="width:0"></b></div></div>';
+      '<div class="mbar" style="margin-top:14px;height:8px"><b id="lfBar" style="width:0"></b></div></div>' +
+      '<div class="card"><div class="card-h"><h2>Recipe library</h2><span class="pill" id="rlN"></span><span class="sp"></span>' + A.src('IFCT_2017') + '</div>' +
+      '<div class="row"><button class="btn pri" id="rl">' + I('download', 's') + 'Import recipe library</button><span class="sp"></span><span id="rlMsg" class="sm mut"></span></div>' +
+      '<div class="mbar" style="margin-top:14px;height:8px"><b id="rlBar" style="width:0"></b></div></div>';
+    var rc = await sb.from('recipes').select('id', { count: 'exact', head: true }); $('rlN').textContent = U.n0(rc.count || 0) + ' recipes';
+    $('rl').onclick = async function () {
+      var b = this; b.disabled = true; $('rlMsg').textContent = 'Downloading';
+      try {
+        var lib = await (await fetch('data/recipes.json', { cache: 'no-store' })).json(), added = 0, skipped = 0;
+        for (var i = 0; i < lib.length; i += 40) {
+          var r2 = await sb.rpc('import_recipes', { lib: lib.slice(i, i + 40) }); if (r2.error) throw r2.error;
+          added += r2.data[0].added; skipped += r2.data[0].skipped;
+          var n = Math.min(i + 40, lib.length); $('rlMsg').textContent = U.n0(n) + ' / ' + U.n0(lib.length); $('rlBar').style.width = (n / lib.length * 100) + '%';
+        }
+        U.toast(added + ' recipes added for review' + (skipped ? ', ' + skipped + ' already present' : '')); foods();
+      } catch (e) { A.fail(e); $('rlMsg').textContent = 'Stopped'; } finally { b.disabled = false; }
+    };
     $('lf').onclick = async function () {
       var b = this; b.disabled = true; $('lfMsg').textContent = 'Downloading';
       try {

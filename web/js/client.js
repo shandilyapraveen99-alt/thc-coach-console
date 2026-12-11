@@ -161,12 +161,13 @@
     var sessions = await q(sb.from('plan_sessions').select('*').eq('plan_id', p.id).order('position')) || [];
     var draft = p.status === 'draft', tg = p.target_id && t && p.target_id === t.id ? t : (await one(sb.from('targets').select('*').eq('id', p.target_id).maybeSingle())) || t || {};
     var diet = (ctx.intake || {}).diet_pref, today = U.istToday();
+    PC.t = tg && tg.kcal ? tg : null; PC.diet = diet;
     var base = ['breakfast', 'mid_morning', 'lunch', 'evening_snack', 'dinner'];
     var used = A.SLOTS.filter(function (s) { return base.indexOf(s[0]) >= 0 || meals.some(function (m) { return m.slot === s[0]; }); });
     var tot = [0, 1, 2, 3, 4, 5, 6].map(function () { return { k: 0, p: 0 }; });
     meals.forEach(function (m) { var ps = m.recipes.per_serving || {}; tot[m.day_index].k += (ps.kcal || 0) * m.servings; tot[m.day_index].p += (ps.protein_g || 0) * m.servings; });
     var bad = meals.filter(function (m) { return A.conflicts(diet, m.recipes.diet_tags).length || m.recipes.status !== 'approved'; });
-    var acts = draft ? '<button class="btn sm" id="pTpl" ' + (tpls.length ? '' : 'disabled') + '>' + I('layers', 's') + 'Apply template</button><button class="btn sm" id="pSaveT"' + (meals.length ? '' : ' disabled') + '>' + I('star', 's') + 'Save as template</button><button class="btn sm ghost ic" id="pDel" title="Delete">' + I('trash', 's') + '</button><button class="btn sm pri" id="pApprove"' + (meals.length ? '' : ' disabled') + '>' + I('check', 's') + 'Mark ready</button>'
+    var acts = draft ? '<button class="btn sm" id="pFill">' + I('plus', 's') + 'Fill empty</button><button class="btn sm" id="pSwaps"' + (meals.length ? '' : ' disabled') + '>' + I('copy', 's') + 'Auto swaps</button><button class="btn sm" id="pTpl" ' + (tpls.length ? '' : 'disabled') + '>' + I('layers', 's') + 'Apply template</button><button class="btn sm" id="pSaveT"' + (meals.length ? '' : ' disabled') + '>' + I('star', 's') + 'Save as template</button><button class="btn sm ghost ic" id="pDel" title="Delete">' + I('trash', 's') + '</button><button class="btn sm pri" id="pApprove"' + (meals.length ? '' : ' disabled') + '>' + I('check', 's') + 'Mark ready</button>'
       : p.status === 'approved' ? '<button class="btn sm" id="pEdit">' + I('edit', 's') + 'Edit</button><button class="btn sm pri" id="pPublish">' + I('send', 's') + 'Send to client</button>'
       : p.status === 'published' ? '<button class="btn sm" id="pSaveT">' + I('star', 's') + 'Save as template</button><button class="btn sm" id="pCopy">' + I('copy', 's') + 'Copy to next week</button><button class="btn sm" id="pArchive">Archive</button>'
       : '<button class="btn sm" id="pCopy">' + I('copy', 's') + 'Copy to next week</button>';
@@ -176,7 +177,7 @@
       '<div class="tw"><div class="plan"><div class="h"></div>' + U.DAYS_PLACEHOLDER;
     h = h.replace(U.DAYS_PLACEHOLDER, A.DAYS.map(function (d, i) { var dd = U.addDays(p.week_start, i); return '<div class="h' + (dd === today ? ' today' : '') + '"><span>' + d + ' ' + dd.slice(8) + '</span>' + (draft && tot[i].k ? '<button class="btn ghost sm ic" data-cpday="' + i + '" title="Copy day">' + I('copy', 's') + '</button>' : '') + '</div>'; }).join(''));
     used.forEach(function (s) {
-      h += '<div class="h">' + s[1] + '</div>';
+      h += '<div class="h">' + s[1] + (slotTarget(s[0]) ? '<div class="xs dim" style="font-weight:600">' + U.n0(slotTarget(s[0])) + ' kcal</div>' : '') + '</div>';
       for (var d = 0; d < 7; d++) {
         h += '<div class="cell">' + meals.filter(function (m) { return m.day_index === d && m.slot === s[0]; }).map(function (m) {
           var ps = m.recipes.per_serving || {}, c = A.conflicts(diet, m.recipes.diet_tags).length || m.recipes.status !== 'approved';
@@ -212,6 +213,8 @@
     if ($('pSaveT')) $('pSaveT').onclick = function () { saveTemplate(meals, tot, sessions); };
     async function saveNotes() { if (draft && (val('pNote') !== (p.coach_note || null) || val('pMove') !== (p.movement_note || null))) { if (await q(sb.from('plans').update({ coach_note: val('pNote'), movement_note: val('pMove') }).eq('id', p.id))) { p.coach_note = val('pNote'); p.movement_note = val('pMove'); } } }
     if (draft) { $('pNote').onblur = saveNotes; $('pMove').onblur = saveNotes; }
+    if ($('pFill')) $('pFill').onclick = function () { fillWeek(p.id, meals, again); };
+    if ($('pSwaps')) $('pSwaps').onclick = function () { autoSwaps(meals, again); };
     if ($('pSlot')) $('pSlot').onchange = function () { if (this.value) pickRecipe(p.id, 0, this.value, again); };
     on('[data-rm]', 'click', async function (b, e) { e.stopPropagation(); if (await q(sb.from('plan_meals').delete().eq('id', b.dataset.rm))) again(); });
     on('[data-add]', 'click', function (b) { var a = b.dataset.add.split('|'); pickRecipe(p.id, +a[0], a[1], again); });
@@ -308,45 +311,118 @@
       };
     });
   }
+  /* ---------- recipe matching: slot targets, portions and equivalents ---------- */
+  var SHARE = { breakfast: 0.25, mid_morning: 0.1, lunch: 0.3, evening_snack: 0.1, dinner: 0.25, on_waking: 0.03, before_bed: 0.05, pre_workout: 0.08, post_workout: 0.1, travel: 0.25 };
+  var PC = { t: null, diet: null, recipes: null };
+  async function approvedRecipes(force) {
+    if (!PC.recipes || force) PC.recipes = await q(sb.from('recipes').select('id, name, cuisine, meal_slots, per_serving, nutrition_score, diet_tags').eq('status', 'approved').order('name')) || [];
+    return PC.recipes;
+  }
+  function slotTarget(slot) { return PC.t && PC.t.kcal ? Math.round(PC.t.kcal * (SHARE[slot] || 0.1)) : null; }
+  function portion(r, target) { var k = (r.per_serving || {}).kcal; if (!k || !target) return 1; return Math.max(0.5, Math.min(2.5, Math.round(target / k * 2) / 2)); }
+  function nut(r, sv) { var p = r.per_serving || {}; sv = sv || 1; return { k: (p.kcal || 0) * sv, p: (p.protein_g || 0) * sv, c: (p.carb_g || 0) * sv, f: (p.fat_g || 0) * sv }; }
+  // Equivalent = same meal slot, safe for the diet, energy within ±10 % and protein at least 80 % of the original at the same servings.
+  function equivalents(base, sv, list, slot) {
+    var b = nut(base, sv);
+    return list.filter(function (r) { return r.id !== base.id && r.meal_slots.indexOf(slot) >= 0 && !A.conflicts(PC.diet, r.diet_tags).length; })
+      .map(function (r) {
+        var n = nut(r, sv), dk = (n.k - b.k) / (b.k || 1), score = Math.abs(dk) + 0.6 * Math.abs(n.p - b.p) / Math.max(b.p, 8) + 0.2 * Math.abs(n.c - b.c) / Math.max(b.c, 10) + 0.2 * Math.abs(n.f - b.f) / Math.max(b.f, 5);
+        return { r: r, n: n, dk: dk, dp: n.p - b.p, score: score, ok: Math.abs(dk) <= 0.1 && n.p >= b.p * 0.8 };
+      }).sort(function (a, c) { return (c.ok - a.ok) || a.score - c.score; });
+  }
+  function delta(v, unit, good) { var s = (v > 0 ? '+' : '') + Math.round(v) + unit; return '<span class="xs" style="font-weight:700;color:' + (good ? 'var(--pri-d)' : 'var(--gold-d)') + '">' + s + '</span>'; }
+
   var REP = [['one', 'This day'], ['all', 'Every day'], ['wk', 'Mon–Fri'], ['we', 'Sat–Sun']];
   async function pickRecipe(pid, day, slot, done) {
-    var list = await q(sb.from('recipes').select('id, name, meal_slots, per_serving, nutrition_score, diet_tags').eq('status', 'approved').order('name')); if (!list) return;
-    var diet = (ctx.intake || {}).diet_pref;
+    var list = await approvedRecipes(); if (!list) return;
+    var target = slotTarget(slot), cuisines = list.map(function (r) { return r.cuisine; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort();
     U.open(U.dhead(A.SLOT[slot] + ' · ' + A.DAYS[day]) +
+      (target ? '<div class="row"><span class="pill pri">' + I('target', 's') + 'Target ' + U.n0(target) + ' kcal</span><span class="xs dim">' + Math.round((SHARE[slot] || 0.1) * 100) + '% of ' + U.n0(PC.t.kcal) + '</span></div>' : '') +
       '<label class="search" style="max-width:none">' + I('search', 's') + '<input id="prQ" placeholder="Search recipes"></label>' +
-      '<div class="grid g2"><label class="f">Servings<input id="prS" type="number" step="0.5" min="0.5" max="5" value="1"></label><label class="f">Repeat<select id="prRep">' + U.opt(REP) + '</select></label></div>' +
+      '<div class="grid g2"><label class="f">Cuisine<select id="prC"><option value="">All cuisines</option>' + U.opt(cuisines) + '</select></label><label class="f">Repeat<select id="prRep">' + U.opt(REP) + '</select></label></div>' +
+      '<div class="row"><label class="row nw sm"><input type="checkbox" id="prSlot" checked> ' + esc(A.SLOT[slot]) + ' recipes only</label><label class="row nw sm"><input type="checkbox" id="prAuto"' + (target ? ' checked' : ' disabled') + '> Portion to target</label><label class="row nw sm"><input type="checkbox" id="prSw" checked> Add 3 equivalent swaps</label></div>' +
       '<div class="res" id="prL" style="max-height:none"></div>', {}, function () {
       function draw() {
-        var qv = (val('prQ') || '').toLowerCase();
-        var ok = list.filter(function (r) { return !A.conflicts(diet, r.diet_tags).length && (!qv || r.name.toLowerCase().indexOf(qv) >= 0); });
-        ok.sort(function (a, b) { return (b.meal_slots.indexOf(slot) >= 0) - (a.meal_slots.indexOf(slot) >= 0) || a.name.localeCompare(b.name); });
-        $('prL').innerHTML = ok.map(function (r) { var ps = r.per_serving || {}; return '<button data-r="' + r.id + '">' + scoreBadge(r.nutrition_score) + '<span class="sp"><b>' + esc(r.name) + '</b><div class="xs dim">' + U.n0(ps.kcal) + ' kcal · ' + U.n1(ps.protein_g) + ' g protein</div></span>' + (r.meal_slots.indexOf(slot) >= 0 ? '<span class="pill pri">' + esc(A.SLOT[slot]) + '</span>' : '') + '</button>'; }).join('') || '<div class="empty sm">No matching recipes</div>';
+        var qv = (val('prQ') || '').toLowerCase(), cu = val('prC'), only = $('prSlot').checked, auto = $('prAuto').checked && target;
+        var ok = list.filter(function (r) { return !A.conflicts(PC.diet, r.diet_tags).length && (!qv || r.name.toLowerCase().indexOf(qv) >= 0) && (!cu || r.cuisine === cu) && (!only || r.meal_slots.indexOf(slot) >= 0); });
+        ok.forEach(function (r) { r._sv = auto ? portion(r, target) : 1; r._fit = target ? Math.abs((r.per_serving || {}).kcal * r._sv - target) / target : 0; });
+        ok.sort(function (a, b) { return (b.meal_slots.indexOf(slot) >= 0) - (a.meal_slots.indexOf(slot) >= 0) || a._fit - b._fit || a.name.localeCompare(b.name); });
+        $('prL').innerHTML = ok.slice(0, 120).map(function (r) {
+          var n = nut(r, r._sv), fit = target ? r._fit <= 0.1 : false;
+          return '<button data-r="' + r.id + '">' + scoreBadge(r.nutrition_score) + '<span class="sp"><b>' + esc(r.name) + '</b><div class="xs dim">' + esc(r.cuisine || '') + ' · ' + (r._sv !== 1 ? r._sv + '× · ' : '') + U.n0(n.k) + ' kcal · ' + U.n1(n.p) + ' g protein</div></span>' + (fit ? '<span class="pill pri">Fits</span>' : '') + '</button>';
+        }).join('') || '<div class="empty sm">No matching recipes</div>';
         on('[data-r]', 'click', async function (b) {
-          var rep = val('prRep'), days = rep === 'all' ? [0, 1, 2, 3, 4, 5, 6] : rep === 'wk' ? [0, 1, 2, 3, 4] : rep === 'we' ? [5, 6] : [day];
-          if (await q(sb.from('plan_meals').insert(days.map(function (d) { return { plan_id: pid, day_index: d, slot: slot, recipe_id: b.dataset.r, servings: num('prS') || 1 }; })))) { U.close(); done(); }
+          var r = ok.find(function (x) { return x.id === b.dataset.r; }), rep = val('prRep'), days = rep === 'all' ? [0, 1, 2, 3, 4, 5, 6] : rep === 'wk' ? [0, 1, 2, 3, 4] : rep === 'we' ? [5, 6] : [day];
+          var alts = $('prSw').checked ? equivalents(r, r._sv, list, slot).filter(function (e) { return e.ok; }).slice(0, 3).map(function (e) { return e.r.id; }) : [];
+          if (await q(sb.from('plan_meals').insert(days.map(function (d) { return { plan_id: pid, day_index: d, slot: slot, recipe_id: r.id, servings: r._sv, alternative_recipe_ids: alts }; })))) { U.close(); done(); }
         }, $('prL'));
       }
-      $('prQ').addEventListener('input', draw); draw();
+      $('prQ').addEventListener('input', draw); ['prC', 'prSlot', 'prAuto'].forEach(function (id) { $(id).addEventListener('change', draw); }); draw();
     });
   }
   function scoreBadge(s) { var v = s == null ? null : Math.round(s); var tone = v == null ? '' : v >= 70 ? 'tone-pri' : v >= 45 ? 'tone-gold' : 'tone-red'; return '<span class="score ' + tone + '" style="width:38px;height:38px;font-size:13px' + (v == null ? ';background:#EEF0F2' : '') + '">' + (v == null ? '—' : v) + '</span>'; }
   A.scoreBadge = scoreBadge;
   async function mealEdit(m, draft, done) {
-    var list = await q(sb.from('recipes').select('id, name, meal_slots, per_serving, diet_tags').eq('status', 'approved').order('name')) || [];
-    var diet = (ctx.intake || {}).diet_pref, ps = m.recipes.per_serving || {};
-    var alts = list.filter(function (r) { return r.id !== m.recipe_id && !A.conflicts(diet, r.diet_tags).length; }).sort(function (a, b) { return (b.meal_slots.indexOf(m.slot) >= 0) - (a.meal_slots.indexOf(m.slot) >= 0); });
-    U.open(U.dhead(m.recipes.name) + '<div class="sm dim">' + A.DAYS[m.day_index] + ' · ' + esc(A.SLOT[m.slot]) + '</div>' +
+    var list = await approvedRecipes(), base = list.find(function (r) { return r.id === m.recipe_id; }) || Object.assign({ meal_slots: [m.slot] }, m.recipes);
+    var ps = m.recipes.per_serving || {}, eq = equivalents(base, +m.servings, list, m.slot), chosen = m.alternative_recipe_ids.slice();
+    var shown = eq.filter(function (e) { return e.ok || chosen.indexOf(e.r.id) >= 0; }).concat(eq.filter(function (e) { return !e.ok && chosen.indexOf(e.r.id) < 0; }).slice(0, 6));
+    U.open(U.dhead(m.recipes.name) + '<div class="sm dim">' + A.DAYS[m.day_index] + ' · ' + esc(A.SLOT[m.slot]) + (slotTarget(m.slot) ? ' · target ' + U.n0(slotTarget(m.slot)) + ' kcal' : '') + '</div>' +
       '<div class="mstats"><div><b>' + U.n0(ps.kcal * m.servings) + '</b><span>kcal</span></div><div><b>' + U.n1(ps.protein_g * m.servings) + '</b><span>protein</span></div><div><b>' + U.n1(ps.carb_g * m.servings) + '</b><span>carbs</span></div><div><b>' + U.n1(ps.fat_g * m.servings) + '</b><span>fat</span></div></div>' +
       '<div class="grid g2"><label class="f">Servings<input id="meS" type="number" step="0.5" min="0.5" max="5" value="' + m.servings + '"' + (draft ? '' : ' disabled') + '></label><label class="f">Note<input id="meN" value="' + esc(m.note) + '"' + (draft ? '' : ' disabled') + '></label></div>' +
-      '<h3>Swaps</h3><div class="res" style="max-height:300px">' + alts.map(function (r) { var on1 = m.alternative_recipe_ids.indexOf(r.id) >= 0; if (!draft && !on1) return ''; return '<label class="row nw" style="padding:9px 12px;border-bottom:1px solid var(--line)"><input type="checkbox" data-alt="' + r.id + '"' + (on1 ? ' checked' : '') + (draft ? '' : ' disabled') + '><span class="sp">' + esc(r.name) + '</span><span class="xs dim">' + U.n0((r.per_serving || {}).kcal) + ' kcal</span></label>'; }).join('') + '</div>' +
+      '<div class="row"><h3 style="margin:0">Client can swap to</h3><span class="sp"></span>' + (draft ? '<button class="btn sm" id="meTop">Pick top 3</button>' : '') + '</div>' +
+      '<div class="res" style="max-height:340px">' + (shown.length ? shown.map(function (e) {
+        var on1 = chosen.indexOf(e.r.id) >= 0; if (!draft && !on1) return '';
+        return '<label class="row nw" style="padding:9px 12px;border-bottom:1px solid var(--line)"><input type="checkbox" data-alt="' + e.r.id + '"' + (on1 ? ' checked' : '') + (draft ? '' : ' disabled') + '><span class="sp">' + esc(e.r.name) + '<div class="xs dim">' + esc(e.r.cuisine || '') + ' · ' + U.n0(e.n.k) + ' kcal · ' + U.n1(e.n.p) + ' g P</div></span>' +
+          delta(e.dk * 100, '%', Math.abs(e.dk) <= 0.1) + ' ' + delta(e.dp, ' g P', e.dp >= -2) + (e.ok ? ' <span class="pill pri">Equivalent</span>' : '') + '</label>';
+      }).join('') : '<div class="empty sm">No other recipes for this meal</div>') + '</div>' +
       (draft ? '<div class="row"><button class="btn danger" id="meDel">' + I('trash', 's') + 'Remove</button><span class="sp"></span><button class="btn pri" id="meGo">Save</button></div>' : '') +
       '<a class="btn ghost sm" href="#/recipes/' + m.recipe_id + '">Open recipe' + I('chevr', 's') + '</a>', {}, function () {
       if (!draft) return;
+      $('meTop').onclick = function () { var top = eq.filter(function (e) { return e.ok; }).slice(0, 3).map(function (e) { return e.r.id; }); [].forEach.call(document.querySelectorAll('[data-alt]'), function (c) { c.checked = top.indexOf(c.dataset.alt) >= 0; }); if (!top.length) U.toast('No equivalent recipes within 10% energy', true); };
       $('meGo').onclick = async function () {
         var alt = [].map.call(document.querySelectorAll('[data-alt]:checked'), function (x) { return x.dataset.alt; });
         if (await q(sb.from('plan_meals').update({ servings: num('meS') || 1, note: val('meN'), alternative_recipe_ids: alt }).eq('id', m.id))) { U.close(); done(); }
       };
       $('meDel').onclick = async function () { if (await q(sb.from('plan_meals').delete().eq('id', m.id))) { U.close(); done(); } };
+    });
+  }
+  /* auto-fill: equivalent swaps for every meal, and empty slots for the week */
+  async function autoSwaps(meals, done) {
+    var list = await approvedRecipes(true), n = 0;
+    for (var i = 0; i < meals.length; i++) {
+      var m = meals[i], base = list.find(function (r) { return r.id === m.recipe_id; }); if (!base) continue;
+      var alts = equivalents(base, +m.servings, list, m.slot).filter(function (e) { return e.ok; }).slice(0, 3).map(function (e) { return e.r.id; });
+      if (alts.length && await q(sb.from('plan_meals').update({ alternative_recipe_ids: alts }).eq('id', m.id))) n++;
+    }
+    U.toast(n + ' meals now have equivalent swaps'); done();
+  }
+  async function fillWeek(pid, meals, done) {
+    var list = await approvedRecipes(true), cuisines = list.map(function (r) { return r.cuisine; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort();
+    var base = ['breakfast', 'mid_morning', 'lunch', 'evening_snack', 'dinner'];
+    U.open(U.dhead('Fill empty meals') + (PC.t ? '<div class="sm dim">Portions sized to ' + U.n0(PC.t.kcal) + ' kcal a day · food preference respected</div>' : '') +
+      '<label class="f">Meals<div class="chips">' + base.map(function (s) { return '<label class="pill" style="padding:7px 11px;cursor:pointer"><input type="checkbox" data-fs="' + s + '" checked> ' + A.SLOT[s] + '</label>'; }).join('') + '</div></label>' +
+      '<label class="f">Cuisines<div class="chips" style="max-height:160px;overflow:auto">' + cuisines.map(function (c) { return '<label class="pill" style="padding:7px 11px;cursor:pointer"><input type="checkbox" data-fc="' + esc(c) + '"> ' + esc(c) + '</label>'; }).join('') + '</div><span class="xs dim">None selected = all cuisines</span></label>' +
+      '<label class="row nw sm"><input type="checkbox" id="fwSw" checked> Add 3 equivalent swaps to each</label>' +
+      '<div class="row"><span class="sp"></span><button class="btn" data-close>Cancel</button><button class="btn pri" id="fwGo">Fill week</button></div>', {}, function () {
+      $('fwGo').onclick = async function () {
+        var slots = [].map.call(document.querySelectorAll('[data-fs]:checked'), function (x) { return x.dataset.fs; });
+        var cs = [].map.call(document.querySelectorAll('[data-fc]:checked'), function (x) { return x.dataset.fc; });
+        var used = {}, rows = [];
+        meals.forEach(function (m) { used[m.recipe_id] = (used[m.recipe_id] || 0) + 1; });
+        slots.forEach(function (slot) {
+          var target = slotTarget(slot), pool = list.filter(function (r) { return r.meal_slots.indexOf(slot) >= 0 && !A.conflicts(PC.diet, r.diet_tags).length && (!cs.length || cs.indexOf(r.cuisine) >= 0) && (r.per_serving || {}).kcal; });
+          if (!pool.length) return;
+          for (var d = 0; d < 7; d++) {
+            if (meals.some(function (m) { return m.day_index === d && m.slot === slot; })) continue;
+            var ranked = pool.map(function (r) { var sv = portion(r, target); return { r: r, sv: sv, s: (target ? Math.abs(r.per_serving.kcal * sv - target) / target : 0) + (used[r.id] || 0) * 0.35 + Math.random() * 0.08 }; }).sort(function (a, b) { return a.s - b.s; });
+            var pick = ranked[0]; used[pick.r.id] = (used[pick.r.id] || 0) + 1;
+            var alts = $('fwSw').checked ? equivalents(pick.r, pick.sv, list, slot).filter(function (e) { return e.ok; }).slice(0, 3).map(function (e) { return e.r.id; }) : [];
+            rows.push({ plan_id: pid, day_index: d, slot: slot, recipe_id: pick.r.id, servings: pick.sv, alternative_recipe_ids: alts });
+          }
+        });
+        if (!rows.length) return U.toast('Nothing to fill', true);
+        if (await q(sb.from('plan_meals').insert(rows))) { U.close(); U.toast(rows.length + ' meals added. Review before marking ready.'); done(); }
+      };
     });
   }
 

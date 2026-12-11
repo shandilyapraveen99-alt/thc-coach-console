@@ -20,6 +20,9 @@ SNAP['client_daily'] = [{'day': str(_today - _d.timedelta(days=13 - i)), 'kcal':
 SNAP['plan_templates'] = [{'id': 't1', 'name': 'Veg 1450', 'description': 'Standard week', 'kcal_per_day': 1450, 'created_by': UID, 'created_at': '2026-11-20T00:00:00Z',
     'meals': [{'day_index': 0, 'slot': 'breakfast', 'recipe_id': SNAP['recipes'][0]['id'], 'servings': 1}]}]
 SNAP['enrolments'][0]['goal_weight_kg'] = 62
+_mon = _today - _d.timedelta(days=_today.weekday())
+for _p in SNAP['plans']: _p['week_start'] = str(_mon); _p['status'] = 'draft'
+for _i, _r in enumerate(SNAP['recipes']): _r['cuisine'] = ['North Indian', 'South Indian', 'Bengali'][_i % 3]
 SNAP['plan_sessions'] = [{'id': 'ps1', 'plan_id': SNAP['plans'][0]['id'], 'day_index': 1, 'activity_code': None, 'title': 'Brisk walk', 'minutes': 40, 'intensity': 'moderate', 'details': None, 'position': 0}]
 SNAP['messages'] = [{'id': 'm1', 'client_id': SNAP['clients'][0]['id'], 'from_staff': False, 'body': 'Is it ok to swap lunch?', 'created_at': '2026-12-11T05:00:00Z', 'read_at': None}]
 SNAP['market_listings'] = [{'id': 'ml1', 'category': 'restaurant_meal', 'title': 'Paneer bowl', 'seller_name': 'Sample kitchen', 'price_inr': 329, 'kcal': 520, 'protein_g': 28, 'is_sample': True, 'active': True}]
@@ -108,6 +111,13 @@ with sync_playwright() as pw:
     # interactive bits
     pg.evaluate('h => location.hash = h', '#/clients/%s/nutrition' % cid); pg.wait_for_timeout(800)
     pg.screenshot(path=os.path.join(out, 'nutrition_full.png'), full_page=True)
+    pg.screenshot(path=os.path.join(out, 'plan_builder.png'), full_page=True)
+    if pg.query_selector('#pFill'):
+        pg.click('#pFill'); pg.wait_for_timeout(400); pg.screenshot(path=os.path.join(out, 'fill_week.png')); pg.keyboard.press('Escape')
+    if pg.query_selector('[data-meal]'):
+        pg.click('[data-meal]'); pg.wait_for_timeout(500); pg.screenshot(path=os.path.join(out, 'meal_equiv.png')); pg.keyboard.press('Escape')
+    if pg.query_selector('[data-add]'):
+        pg.click('[data-add]'); pg.wait_for_timeout(500); pg.screenshot(path=os.path.join(out, 'picker.png')); pg.keyboard.press('Escape')
     pg.click('#tSet'); pg.wait_for_timeout(300); pg.click('[data-d="750"]'); print('targets 750 ->', pg.input_value('#tfK'), 'kcal,', pg.input_value('#tfP'), 'g')
     pg.fill('#tfK', '1100'); pg.dispatch_event('#tfK', 'input'); print('check:', pg.inner_text('#tfChk')[:120].replace('\n', ' | '))
     pg.screenshot(path=os.path.join(out, 'targets_drawer.png')); pg.keyboard.press('Escape')

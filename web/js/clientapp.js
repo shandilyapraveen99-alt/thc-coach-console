@@ -277,7 +277,7 @@
         var name = l && l.adherence === 'swapped' && wp.alt[l.recipe_id] ? wp.alt[l.recipe_id].name : m.recipes.name;
         return '<div class="mc' + (l ? ' done' : '') + '"><span class="st ' + (st ? 'tone-' + st[1] : 'idle') + '">' + I(st ? st[2] : 'clock', 's') + '</span><div class="sp"><div class="slot">' + esc(SLOT[m.slot]) + '</div><div class="nm" data-rec="' + m.recipe_id + '" data-sv="' + m.servings + '">' + esc(name) + '</div>' +
           '<div class="xs dim">' + (+m.servings !== 1 ? m.servings + ' servings · ' : '') + U.n0(kc(m.recipes, m.servings)) + ' kcal' + (m.note ? ' · ' + esc(m.note) : '') + '</div>' +
-          (!l ? '<div class="acts"><button class="btn pri" data-done="' + m.id + '">' + I('check', 's') + 'Ate it</button>' + (m.alternative_recipe_ids.length ? '<button class="btn" data-swap="' + m.id + '">Swap</button>' : '') + '<button class="btn ghost" data-skip="' + m.id + '">Skip</button></div>'
+          (!l ? '<div class="acts"><button class="btn pri" data-done="' + m.id + '">' + I('check', 's') + 'Ate it</button>' + (m.alternative_recipe_ids.length ? '<button class="btn" data-swap="' + m.id + '">' + m.alternative_recipe_ids.length + ' options</button>' : '') + '<button class="btn ghost" data-skip="' + m.id + '">Skip</button></div>'
             : '<div class="acts"><span class="pill ' + st[1] + '">' + st[0] + '</span>' + (mine ? '<button class="btn ghost" data-undo="' + l.id + '">Undo</button>' : '') + '</div>') + '</div></div>';
       }).join('') : '<div class="empty sm">No meals planned today</div>', '<button class="btn sm" id="addFood">' + I('plus', 's') + 'Other food</button>');
       if (travel.length) h += card('Travelling today?', travel.map(function (m) { return '<div class="mc"><span class="st tone-blue">' + I('plane', 's') + '</span><div class="sp"><div class="nm" data-rec="' + m.recipe_id + '" data-sv="' + m.servings + '">' + esc(m.recipes.name) + '</div><div class="xs dim">' + U.n0(kc(m.recipes, m.servings)) + ' kcal' + (m.note ? ' · ' + esc(m.note) : '') + '</div></div><button class="btn sm" data-travel="' + m.id + '">' + I('check', 's') + 'Ate this</button></div>'; }).join(''));
@@ -317,7 +317,11 @@
     on('[data-skip]', 'click', function (b) { logMeal(mm(b.dataset.skip), 'skipped'); });
     on('[data-swap]', 'click', function (b) {
       var m = mm(b.dataset.swap);
-      U.open(U.dhead('Swap ' + SLOT[m.slot].toLowerCase()) + '<div class="res">' + m.alternative_recipe_ids.map(function (id) { var a = wp.alt[id]; return a ? '<button data-alt="' + id + '"><span class="sp"><b>' + esc(a.name) + '</b></span><span class="sm">' + U.n0(kc(a, m.servings)) + ' kcal</span></button>' : ''; }).join('') + '</div>', {}, function () {
+      var pp = function (r) { return Math.round(((r.per_serving || {}).protein_g || 0) * m.servings); };
+      U.open(U.dhead('Choose your ' + SLOT[m.slot].toLowerCase()) + '<div class="fitem" style="background:var(--pri-50);border-color:var(--pri-100)"><div class="sp"><div class="xs dim">Planned</div><b>' + esc(m.recipes.name) + '</b></div><span class="sm"><b>' + U.n0(kc(m.recipes, m.servings)) + '</b> kcal · ' + pp(m.recipes) + ' g P</span></div>' +
+        '<div class="sm mut">Options approved by your coach, with similar calories and protein.</div><div class="res">' + m.alternative_recipe_ids.map(function (id) { var a = wp.alt[id]; return a ? '<button data-alt="' + id + '"><span class="sp"><b>' + esc(a.name) + '</b></span><span class="sm" style="text-align:right"><b>' + U.n0(kc(a, m.servings)) + '</b> kcal<div class="xs dim">' + pp(a) + ' g protein</div></span></button>' : ''; }).join('') + '</div>' +
+        '<div class="row"><button class="btn ghost sm" data-viewrec="' + m.recipe_id + '">View planned recipe</button></div>', {}, function () {
+        on('[data-viewrec]', 'click', function (x) { A.recipeSheet(x.dataset.viewrec, m.servings); }, $('layer'));
         on('[data-alt]', 'click', function (x) { logMeal(m, 'swapped', x.dataset.alt); }, $('layer'));
       });
     });
